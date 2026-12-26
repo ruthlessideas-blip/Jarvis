@@ -1,0 +1,35 @@
+import { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import './styles.css';
+import { boot, clearError, save, switchBrand, useStore } from './lib/store.ts';
+import { on } from './ui/bits.tsx';
+import { sourceOf, thumb } from './lib/render.ts';
+import { ctxFor, Studio } from './ui/Studio.tsx';
+import { Blanks, Brands, Collabs, Logo, newBrand, Products } from './ui/Pages.tsx';
+
+const NAV = [['studio', 'Studio'], ['products', 'Products'], ['collabs', 'Collabs'], ['blanks', 'Blanks'], ['brands', 'Brands']];
+const here = () => (NAV.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : 'studio');
+function App() {
+  const s = useStore(), [page, setPage] = useState(here), [menu, setMenu] = useState(false), box = useRef<HTMLDivElement>(null), go = (p: string) => { location.hash = p; setPage(p); scrollTo(0, 0); };
+  useEffect(() => { const h = () => setPage(here()); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
+  // Draw any product picture that has never been made, one at a time.
+  useEffect(() => {
+    if (!s.ready) return;
+    const x = s.designs.find((q) => !q.thumb && q.id !== s.designId), b = x && s.brands.find((q) => q.id === x.brandId); if (!x || !b) return;
+    const ctx = ctxFor(b), wait = x.layers.some((l) => l.artId && !sourceOf(l, ctx)); if (wait) return;
+    const t = setTimeout(() => { const u = thumb(x, ctx); if (u) save('designs', { ...x, thumb: u }); }, 60); return () => clearTimeout(t);
+  }, [s]);
+  useEffect(() => { if (!menu) return; const c = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setMenu(false); }; addEventListener('pointerdown', c); addEventListener('keydown', c); return () => { removeEventListener('pointerdown', c); removeEventListener('keydown', c); }; }, [menu]);
+  if (!s.ready) return <div className="boot"><h1>Fit Link Builder</h1><p>{s.error || 'Setting up the cutting table...'}</p></div>;
+  const brand = s.brands.find((b) => b.id === s.brandId) || s.brands[0], d = s.designs.find((x) => x.id === s.designId), co = d && s.collabs.find((c) => c.id === d.collabId);
+  const kits = brand ? [brand, ...s.brands.filter((b) => b.id !== brand.id && co && (co.a === b.id || co.b === b.id))] : [];
+  return <><div className="top">
+    {brand && <div className="switch" ref={box}><button aria-expanded={menu} aria-haspopup="true" onClick={() => setMenu(!menu)} style={{ background: brand.colors[0], color: on(brand.colors[0]) }}><Logo b={brand} size={34} /><strong style={{ fontFamily: `"${brand.font}", Archivo, sans-serif` }}>{brand.name}</strong><span>Switch</span></button>
+      {menu && <div className="menu">{s.brands.map((b) => <button key={b.id} aria-current={b.id === brand.id} onClick={() => { switchBrand(b.id); setMenu(false); }}><Logo b={b} size={34} /><strong style={{ fontFamily: `"${b.font}", Archivo, sans-serif` }}>{b.name}</strong></button>)}<button onClick={() => { const b = newBrand(); save('brands', b); switchBrand(b.id); setMenu(false); go('brands'); }}><span className="logo plus">+</span><strong>New brand</strong></button></div>}</div>}
+    <nav>{NAV.map(([k, n]) => <a key={k} href={'#' + k} aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}>{n}</a>)}</nav></div>
+    {s.error && <p className="alert" role="alert">{s.error}<button className="quiet" onClick={clearError}>Dismiss</button></p>}
+    {!brand || page === 'brands' ? <Brands s={s} brand={brand} /> : page === 'products' || (page === 'studio' && !d) ? <Products key={brand.id} s={s} brand={brand} go={go} /> : page === 'collabs' ? <Collabs s={s} brand={brand} go={go} /> : page === 'blanks' ? <Blanks brand={brand} go={go} /> : <Studio key={d!.id} s={s} d={d!} brand={brand} brands={kits} />}
+  </>;
+}
+createRoot(document.getElementById('root')!).render(<App />);
+void boot();
