@@ -103,7 +103,7 @@ function SiteStep({ d }: { d: Design }) {
     <p className="note">Each one can connect to a Shopify store. You need your own account there, and terms change, so check their site.</p></>;
 }
 
-async function copy(t: string) { try { await navigator.clipboard.writeText(t); return true; } catch { const a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok; } }
+export async function copy(t: string) { try { await navigator.clipboard.writeText(t); return true; } catch { const a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok; } }
 function SendStep({ d, brand, ctx, block }: { d: Design; brand: Brand; ctx: Ctx; block: string | null }) {
   const site = siteOf(d.pod?.site), words = listing(d, brand), files = podFiles(d, site, ctx), cost = costOf(d, 'pod', ctx), checks = review(d, ctx).filter((c) => c.level !== 'tip'), goal = TIERS[brand.tier].margin, [say, setSay] = useState(''), [link, setLink] = useState(d.pod?.link || ''), keep = d.retail - cost.unit, good = httpsLink(link);
   const out = async (what: string, f: () => Promise<boolean>) => { setSay(`Preparing ${what}...`); await new Promise((q) => setTimeout(q, 30)); try { setSay((await f()) ? `${what} saved.` : 'Cancelled.'); } catch (e) { setSay(`Could not make ${what}: ${(e as Error).message}`); } };

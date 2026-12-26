@@ -3,10 +3,11 @@ import { useSyncExternalStore } from 'react';
 import type { Brand, Collab, Design } from './types.ts';
 import { sampleData } from './samples.ts';
 import { api, onServer } from './server.ts';
+import { merge, same } from './merge.ts';
 
 export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-5);
 type Kind = 'brands' | 'designs' | 'collabs';
-export interface State { ready: boolean; brands: Brand[]; designs: Design[]; collabs: Collab[]; brandId: string; designId: string; where: 'cloud' | 'server' | 'device' | 'memory'; error: string; artTick: number }
+export interface State { ready: boolean; brands: Brand[]; designs: Design[]; collabs: Collab[]; brandId: string; designId: string; where: 'cloud' | 'server' | 'device' | 'memory'; error: string; artTick: number; me?: { owner: boolean; name: string } }
 let state: State = { ready: false, brands: [], designs: [], collabs: [], brandId: '', designId: '', where: 'device', error: '', artTick: 0 };
 const subs = new Set<() => void>();
 export const get = () => state;
@@ -47,10 +48,41 @@ async function cloud(): Promise<Backend | null> {
     seeded: () => db.doc('meta/app').set({ seeded: true }),
   };
 }
+// ---------- shared workspace ----------
+// The version of each record the server last gave us. Edits are joined against it, so two people can work at once.
+const known = new Map<string, { rev: number; v: any }>(); let upTo = 0;
 const server = (): Backend => ({
-  where: 'server', load: () => api('GET', 'data'), put: (k, v) => api('PUT', `data/${k}/${v.id}`, v), del: (k, id) => api('DELETE', `data/${k}/${id}`),
+  where: 'server',
+  load: async () => { const l = await api('GET', 'data'); for (const k of ['brands', 'designs', 'collabs']) for (const v of l[k]) known.set(`${k}/${v.id}`, { rev: l.revs[`${k}/${v.id}`], v }); upTo = l.rev; set({ me: l.me }); setInterval(() => void pull(), 6000); document.addEventListener('visibilitychange', () => void pull()); addEventListener('signedout', () => set({ error: 'This device was signed out. Reload to sign in, or ask for a new link.' })); return l; },
+  put: async (k, v) => {
+    const key = `${k}/${v.id}`; let send = v;
+    for (let i = 0; i < 6; i++) {
+      const was = known.get(key), r = await api('PUT', `data/${key}`, { v: send, base: was?.rev ?? 0 }); if (!r.theirs) { known.set(key, { rev: r.rev, v: send }); return; }
+      send = merge(was?.v, send, r.theirs); known.set(key, { rev: r.rev, v: r.theirs }); arrive(k, was?.v, r.theirs, send);
+    }
+    throw new Error('someone else is changing this too fast. Try again');
+  },
+  del: async (k, id) => { await api('DELETE', `data/${k}/${id}`); known.delete(`${k}/${id}`); },
   putArt: (id, b) => api('PUT', `art/${id}`, b), getArt: async (id) => { const r = await fetch(`/api/art/${id}`); if (r.status === 404) return; if (!r.ok) throw new Error('The server did not answer.'); return r.blob(); }, seeded: () => api('POST', 'seeded'),
 });
+/** Shows someone else's version, keeping anything typed here since, and keeps undo from taking their work back. */
+function arrive(k: Kind, was: any, theirs: any, joined?: any) {
+  const now = (state[k] as any[]).find((x) => x.id === theirs.id), v = now ? merge(was, now, theirs) : theirs; if (k === 'designs') for (const h of [past, future]) h.forEach((p, i) => { if (p.id === theirs.id) h[i] = merge(was, p, theirs); });
+  set({ [k]: upsert(state[k] as any[], v) } as any); const wait = pending.get(k + v.id); if (wait) wait.v = v; if (joined && !same(v, joined) && !pending.has(k + v.id)) queue(k, v);
+}
+let pulling = false;
+async function pull() {
+  if (pulling || document.hidden || !state.ready) return; pulling = true;
+  try {
+    const { rows } = await api<{ rows: { kind: Kind; id: string; rev: number; v: any }[] }>('GET', `changes?since=${upTo}`);
+    for (const { kind, id, rev, v } of rows) {
+      const key = `${kind}/${id}`, was = known.get(key); if (busy.has(kind + id)) return; // our own save is on its way; ask again next time
+      upTo = rev; if (was && was.rev >= rev) continue;
+      if (!v) { known.delete(key); if (pending.has(kind + id)) continue; const left = (state[kind] as any[]).filter((x) => x.id !== id); if (left.length !== state[kind].length) set({ [kind]: left, ...(id === state.designId ? { designId: state.designs.find((d) => d.brandId === state.brandId && d.id !== id)?.id || '' } : {}) } as any); continue; }
+      known.set(key, { rev, v }); arrive(kind, was?.v, v); for (const a of [v.logoId, v.photoId, ...(v.layers || []).map((l: any) => l.artId)]) if (a && !arts.has(a)) asked.delete(a);
+    }
+  } catch { /* offline: the next round catches up */ } finally { pulling = false; }
+}
 const mem = (): Backend => ({ where: 'memory', load: async () => ({ brands: [], designs: [], collabs: [], seeded: false }), put: async () => {}, del: async () => {}, putArt: async () => {}, getArt: async () => undefined, seeded: async () => {} });
 
 let be: Backend;
@@ -70,7 +102,7 @@ export async function toCanvas(b: Blob, max = 2600): Promise<HTMLCanvasElement> 
 }
 export function art(id: string): HTMLCanvasElement | undefined {
   const c = arts.get(id); if (c || asked.has(id) || !be) return c; asked.add(id);
-  be.getArt(id).then(async (b) => { if (b) { blobs.set(id, b); arts.set(id, await toCanvas(b)); set({ artTick: state.artTick + 1 }); } }).catch(() => { asked.delete(id); set({ error: 'Some artwork could not be loaded. Check your connection and reload.' }); });
+  be.getArt(id).then(async (b) => { if (!b) { setTimeout(() => asked.delete(id), 4000); return; } { blobs.set(id, b); arts.set(id, await toCanvas(b)); set({ artTick: state.artTick + 1 }); } }).catch(() => { asked.delete(id); set({ error: 'Some artwork could not be loaded. Check your connection and reload.' }); });
 }
 export async function addArt(b: Blob, id = uid()): Promise<string> { arts.set(id, await toCanvas(b)); blobs.set(id, b); try { await be.putArt(id, b); } catch (e) { fail(e); } return id; }
 

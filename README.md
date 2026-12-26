@@ -51,9 +51,12 @@ Below 600 px the menu sits at the bottom and the garment stays in view above the
 
 ## Private server
 
-`server/worker.js` is a Cloudflare Worker for one owner. It hosts the app behind a password, saves work in D1 and pictures in KV, and creates products in a Printful "Manual order / API" store. The Printful token is encrypted with a Worker secret and never sent back to the browser. It has no code that places orders.
+`server/worker.js` is a Cloudflare Worker for one owner and the people they add. It hosts the app behind a password, saves work in D1 and pictures in KV, and creates products in a Printful "Manual order / API" store. The Printful token is encrypted with a Worker secret and never sent back to the browser. It has no code that places orders.
 
 - **Bindings:** `DB` (D1, tables in `server/schema.sql`), `KV`, `MASTER` (secret, 32 random bytes as hex), `SETUP_HASH` (SHA-256 of a one-time setup code), and `UPLOAD_HASH` only while uploading the app.
+- **People:** the owner adds someone by name and sends them a link. A link signs in one device, once, and has no password. From there each person can make a new link for their other device. Invitations last 7 days and device links 24 hours. Only a hash of each link is stored. People can design and edit everything, but cannot add people or use Printful. Removing someone signs out all their devices.
+- **Working together:** every record has a version. A save based on an old version is sent back with the newer one, and `src/lib/merge.ts` joins them. If two people change the same value, the later save wins. Open pages check for changes every 6 seconds. Deleted records stay in D1 with `gone=1`.
+- **Order of an update:** database, then Worker, then app page. The Worker accepts saves from the previous app version, but not the other way round.
 - **Update the app:** build, run `node server/page.mjs` to make `dist/server.html`, set `UPLOAD_HASH`, `PUT /api/app` with the code in `x-upload`, then remove `UPLOAD_HASH`. Always keep the existing `MASTER`, or the saved Printful token cannot be read.
 - **Lost password:** delete the `pw` row in `meta`, set a new `SETUP_HASH`, and open `/#setup=<code>`.
 - **Print files** sit at links that cannot be guessed and expire after 30 days. Printful downloads them from there.
