@@ -8,8 +8,9 @@ import { sourceOf, thumb } from './lib/render.ts';
 import { ctxFor, Studio, TV } from './ui/Studio.tsx';
 import { Blanks, Brands, Collabs, Logo, newBrand, Products } from './ui/Pages.tsx';
 import { Makers } from './ui/Makers.tsx';
+import { Pod } from './ui/Pod.tsx';
 
-const NAV = [['studio', 'Studio'], ['products', 'Products'], ['collabs', 'Collabs'], ['blanks', 'Blanks'], ['makers', 'Makers'], ['brands', 'Brands']];
+const NAV = [['studio', 'Studio'], ['print', 'Print on demand'], ['products', 'Products'], ['collabs', 'Collabs'], ['blanks', 'Blanks'], ['makers', 'Makers'], ['brands', 'Brands']];
 const here = () => (NAV.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : 'studio');
 function App() {
   const s = useStore(), [page, setPage] = useState(here), [menu, setMenu] = useState(false), box = useRef<HTMLDivElement>(null), go = (p: string) => { location.hash = p; setPage(p); scrollTo(0, 0); };
@@ -30,7 +31,7 @@ function App() {
       {menu && <div className="menu">{s.brands.map((b) => <button key={b.id} aria-current={b.id === brand.id} onClick={() => { switchBrand(b.id); setMenu(false); }}><Logo b={b} size={34} /><strong style={{ fontFamily: `"${b.font}", Archivo, sans-serif` }}>{b.name}</strong></button>)}<button onClick={() => { const b = newBrand(); save('brands', b); switchBrand(b.id); setMenu(false); go('brands'); }}><span className="logo plus">+</span><strong>New brand</strong></button></div>}</div>}
     <nav>{NAV.map(([k, n]) => <a key={k} href={'#' + k} aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}>{n}</a>)}</nav></div>
     {s.error && <p className="alert" role="alert">{s.error}<button className="quiet" onClick={clearError}>Dismiss</button></p>}
-    {!brand || page === 'brands' ? <Brands s={s} brand={brand} /> : page === 'products' || (page === 'studio' && !d) ? <Products key={brand.id} s={s} brand={brand} go={go} /> : page === 'collabs' ? <Collabs s={s} brand={brand} go={go} /> : page === 'blanks' ? <Blanks brand={brand} go={go} /> : page === 'makers' ? <Makers /> : <Studio key={d!.id} s={s} d={d!} brand={brand} brands={kits} />}
+    {!brand || page === 'brands' ? <Brands s={s} brand={brand} /> : page === 'print' ? <Pod key={brand.id} s={s} brand={brand} d={d} go={go} /> : page === 'products' || (page === 'studio' && !d) ? <Products key={brand.id} s={s} brand={brand} go={go} /> : page === 'collabs' ? <Collabs s={s} brand={brand} go={go} /> : page === 'blanks' ? <Blanks brand={brand} go={go} /> : page === 'makers' ? <Makers /> : <Studio key={d!.id} s={s} d={d!} brand={brand} brands={kits} />}
   </>;
 }
 createRoot(document.getElementById('root')!).render(<App />);

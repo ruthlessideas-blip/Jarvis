@@ -12,6 +12,9 @@ import { trim } from '../lib/render.ts';
 import { Field, FONTS, money, Num, on, Range, Swatches } from './bits.tsx';
 import { Stage } from './Stage.tsx';
 import { Stitch } from './Stitch.tsx';
+import { Kit } from './Kit.tsx';
+import { toPod } from './Pod.tsx';
+import { lost } from '../lib/pod.ts';
 import { flatReason, looksFor, preload, shotOf } from '../lib/people.ts';
 
 /** Bump when product pictures should be redrawn for everyone. */
@@ -130,6 +133,7 @@ function Make({ d, brand, ctx, s }: { d: Design; brand: Brand; ctx: Ctx; s: Stat
   const mock = (side: Side) => async () => { await preload(d); const c = document.createElement('canvas'); if (!render(c, d, side, ctx, { scale: 2.2, bg: brand.colors[0] })) throw new Error('the picture could not be drawn'); return saveFile(`${slug(d.name)}-${side}.png`, await blobOf(c)); };
   return <div className="pane">
     <h3>Who makes it</h3><div className="routes">{(Object.keys(ROUTES) as Route[]).map((k) => { const no = routeFit(d, k); return <button key={k} aria-pressed={r === k} onClick={() => setPick(k)}><b>{ROUTES[k].label}{k === best ? <em>Best fit</em> : null}</b><span>{no || ROUTES[k].note}</span></button>; })}</div>
+    <button onClick={() => { toPod(d); location.hash = 'print'; }}>{d.pod ? 'Continue in print on demand' : 'Take it to print on demand'}</button>{!d.pod && routeFit(d, 'pod') && lost(d).length > 0 && <small>Makes a copy without {lost(d).join(', ')}. This one stays as it is.</small>}
     {block ? <p className="note bad">{block}</p> : <>
       <div className="two"><Field label="Pieces"><Num id="qty" min={1} value={d.qty} onChange={(v) => set({ qty: Math.round(v) })} /></Field><Field label="Retail price"><Num id="retail" value={d.retail} onChange={(v) => set({ retail: v })} /></Field></div>
       {d.qty < ROUTES[r].min && <p className="note bad">Most {r === 'shop' ? 'decorators start around 24 pieces' : 'factories start at 50 to 500 per style and color'}. {d.qty} will be hard to place.</p>}
@@ -144,8 +148,9 @@ function Make({ d, brand, ctx, s }: { d: Design; brand: Brand; ctx: Ctx; s: Stat
     <h3>Files</h3><div className="row"><button className="main" onClick={() => out('tech pack', async () => (await preload(d), 0) || saveFile(`${slug(d.name)}-tech-pack.html`, new Blob([techPack(d, brand, ctx, r)], { type: 'text/html' })))}>Tech pack</button><button onClick={() => out('front image', mock('front'))}>Front image</button><button onClick={() => out('back image', mock('back'))}>Back image</button>
       {d.layers.filter((l) => !l.hidden).map((l) => <button key={l.id} onClick={() => out(`${l.name} print file`, async () => { const p = printFile(l, d, ctx); if (!p) throw new Error('artwork is still loading'); return saveFile(`${slug(d.name)}-${slug(l.name)}-print.png`, await pngAt300(p.canvas)); })}>{l.name} print file</button>)}</div>{say && <p className="note" role="status">{say}</p>}
     <h3>Post it</h3><div className="row">{SOCIAL.map(([n, w, h]) => <button key={n} onClick={() => out(`${n.toLowerCase()} image`, async () => { await preload(d); return saveFile(`${slug(d.name)}-${slug(n)}.jpg`, await blobOf(shareImage(d, brand, ctx, w, h), 'image/jpeg', 0.92)); })}>{n} <small>{w}×{h}</small></button>)}</div>
-    <h3>Partners for this route</h3><ul className="partners">{ROUTES[r].partners.map((p) => <li key={p.name}><a href={p.url} target="_blank" rel="noopener">{p.name}</a> {p.note}</li>)}</ul><small>{ROUTES[r].time}. Starting points from research, not endorsements. The app does not place orders yet.</small>
+    <h3>Partners for this route</h3><ul className="partners">{ROUTES[r].partners.map((p) => <li key={p.name}><a href={p.url} target="_blank" rel="noopener">{p.name}</a> {p.note}</li>)}</ul><small>{ROUTES[r].time}. Starting points from research, not endorsements.</small>
     <div className="two"><Field label="Line sheet badge"><select id="badge" value={d.badge || ''} onChange={(e) => set({ badge: e.target.value || undefined })}>{['', 'New', 'Best seller', 'Limited run', 'Collab', 'Pre-order'].map((x) => <option key={x} value={x}>{x || 'None'}</option>)}</select></Field><Field label="Status"><select id="status" value={d.status} onChange={(e) => set({ status: e.target.value as Status })}>{(['idea', 'sample', 'approved', 'live'] as Status[]).map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select></Field><Field label="Collab"><select id="collab" value={d.collabId || ''} onChange={(e) => set({ collabId: e.target.value || undefined })}><option value="">None</option>{s.collabs.filter((c) => c.a === brand.id || c.b === brand.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field></div>
+    <details className="sell"><summary>Make one by hand: tools you need</summary><Kit d={d} /></details>
   </div>;
 }
 export type { Tech };

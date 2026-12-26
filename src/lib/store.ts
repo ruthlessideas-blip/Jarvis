@@ -69,6 +69,8 @@ export function art(id: string): HTMLCanvasElement | undefined {
 }
 export async function addArt(b: Blob, id = uid()): Promise<string> { arts.set(id, await toCanvas(b)); blobs.set(id, b); try { await be.putArt(id, b); } catch (e) { fail(e); } return id; }
 
+export const artBlob = async (id: string): Promise<Blob | undefined> => blobs.get(id) || be.getArt(id).catch(() => undefined);
+
 // ---------- actions ----------
 const upsert = <T extends { id: string }>(l: T[], v: T) => (l.some((x) => x.id === v.id) ? l.map((x) => (x.id === v.id ? v : x)) : [...l, v]);
 export function save(k: Kind, v: any) { set({ [k]: upsert(state[k] as any[], v) } as any); queue(k, v); }

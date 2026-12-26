@@ -31,6 +31,8 @@ export interface Design {
   colors: Colors; fabric: Fabric; wash: Wash; blankId?: number;
   layers: Layer[]; qty: number; retail: number; blankCost?: number; status: Status; thumb?: string; tv?: number; updated: number;
   pieces?: Piece[]; seam?: { finish: Finish; thread: string }; model?: string; extras?: string[]; badge?: string;
+  /** Set once the design is in print on demand mode. */
+  pod?: { site?: string; link?: string }; dream?: string;
 }
 export interface Collab {
   id: string; name: string; a: string; b: string; splitA: number; units: number;

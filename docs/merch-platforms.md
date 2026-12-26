@@ -23,3 +23,11 @@ Checked December 2026. Many sources are vendor or affiliate pages, so treat rank
 **Closed:** several sources report that Spring (Teespring) stopped taking orders in fall 2026. They disagree on the date: [September 15](https://fourthwall.com/blog/teespring-alternatives) or [October 28](https://www.printondemandbusiness.com/blog/print-on-demand-supplier-closures-2026/).
 
 Rework and extras costs in the app are planning estimates with no public source. Replace them with quotes.
+
+## Print on demand mode: where the numbers come from
+
+- **Printful:** [150 DPI minimum, 300 maximum recommended, PNG, sRGB](https://www.printful.com/creating-dtg-file). The [design guide](https://www.printful.com/printful-design-guide) gives 12 x 16 in for T-shirts. Each product's own file guidelines win.
+- **Printify:** [4500 x 5400 px, 300 DPI, transparent PNG](https://printify.com/knowledge-hub/png-file-setup-for-tshirts/).
+- **Gelato and Apliiq:** no public file size could be confirmed, so the app exports the art alone at real size.
+- **Direct connection:** [Printful](https://developers.printful.com/docs/) and [Printify](https://developers.printify.com/) both need a private token, so it takes a small server.
+- **Sewing kit:** ballpoint needles, a stretch stitch, a walking foot and prewashing come from [Simplicity](https://simplicity.com/blog/sewing-with-sweatshirt-fabric). Cutting tools and polyester thread come from [WeAllSew](https://weallsew.com/t-shirt-upcycle/). Lists for other techniques are general trade knowledge.
