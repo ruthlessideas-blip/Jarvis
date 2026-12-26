@@ -18,3 +18,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   return <dialog ref={r} onClose={onClose} onClick={(e) => e.target === r.current && r.current.close()}><div className="dlg"><header><h2>{title}</h2><button className="quiet" onClick={() => r.current?.close()}>Close</button></header>{children}</div></dialog>;
 }
 export const FONTS = ['Archivo', 'Anton', 'Bebas Neue', 'Graduate', 'Alfa Slab One', 'Rubik Mono One', 'Syne', 'Playfair Display', 'UnifrakturCook', 'Pacifico', 'Permanent Marker', 'Space Mono'];
+
+/** Fills a phone screen with the garment, or gives the tools back. */
+export function Bigger() { const [big, setBig] = useState(false); return <button className="bigger" aria-label={big ? 'Show the tools' : 'Fill the screen'} aria-pressed={big} onClick={(e) => { e.currentTarget.closest('.studio')!.classList.toggle('big', !big); setBig(!big); scrollTo(0, 0); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={big ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} /></svg></button>; }
+/** Starts a newly opened panel at its top. On phones the page scrolls, not the panel. */
+export function panelTop(el: HTMLElement | null) { if (!el) return; el.scrollTo(0, 0); const st = el.parentElement!.querySelector('.stage')!.getBoundingClientRect(), y = el.getBoundingClientRect().top; if (y < st.bottom - 1 && getComputedStyle(el.parentElement!).display === 'block') scrollTo(0, scrollY + y - st.height); }

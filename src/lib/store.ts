@@ -85,7 +85,10 @@ export function openDesign(id: string) { const d = state.designs.find((x) => x.i
 export function switchBrand(id: string) { const d = state.designs.filter((x) => x.brandId === id).sort((a, b) => b.updated - a.updated)[0]; past.length = future.length = 0; set({ brandId: id, designId: d?.id || '' }); remember(); }
 const past: Design[] = [], future: Design[] = []; let stamp = 0;
 /** Edits within half a second join into one undo step. */
-export function edit(fn: (d: Design) => Design) { const d = state.designs.find((x) => x.id === state.designId); if (!d) return; if (Date.now() - stamp > 500) { past.push(d); if (past.length > 80) past.shift(); } stamp = Date.now(); future.length = 0; save('designs', { ...fn(d), updated: Date.now() }); }
+let held = false;
+/** Everything between gesture(true) and gesture(false) is one undo, however slowly it is done. */
+export function gesture(on: boolean) { held = on; stamp = 0; }
+export function edit(fn: (d: Design) => Design) { const d = state.designs.find((x) => x.id === state.designId); if (!d) return; if (held ? !stamp : Date.now() - stamp > 500) { past.push(d); if (past.length > 80) past.shift(); } stamp = Date.now(); future.length = 0; save('designs', { ...fn(d), updated: Date.now() }); }
 export const canUndo = () => past.length > 0, canRedo = () => future.length > 0;
 export function undo() { const p = past.pop(), d = state.designs.find((x) => x.id === state.designId); if (p && d) { future.push(d); stamp = 0; save('designs', p); } }
 export function redo() { const f = future.pop(), d = state.designs.find((x) => x.id === state.designId); if (f && d) { past.push(d); stamp = 0; save('designs', f); } }

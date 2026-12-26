@@ -12,13 +12,16 @@ export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').r
 export async function saveFile(filename: string, data: Blob): Promise<boolean> {
   const use = (window as any).claude?.use;
   if (use) { const d = await use('downloads'); if (!d) throw new Error('Downloads are not available in this view.'); try { await d.save({ filename, data }); return true; } catch (e) { const m = String((e as any)?.code || (e as Error)?.message || ''); if (/declin|cancel|abort|denied/i.test(m)) return false; throw e; } }
+  // Phones hand the file to the share sheet, so a picture can go straight to Photos.
+  const file = new File([data], filename, { type: data.type });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); return true; } catch (e) { if ((e as Error).name === 'AbortError') return false; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return true;
 }
 export const blobOf = (c: HTMLCanvasElement, type = 'image/png', q?: number) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Image too large for this browser'))), type, q));
 /** Writes the print resolution into the PNG so print software opens it at real size. */
 export async function pngAt300(c: HTMLCanvasElement): Promise<Blob> {
   const b = new Uint8Array(await (await blobOf(c)).arrayBuffer()), p = new Uint8Array(21), v = new DataView(p.buffer);
-  v.setUint32(0, 9); p.set([112, 72, 89, 115], 4); v.setUint32(8, 11811); v.setUint32(12, 11811); p[16] = 1;
+  v.setUint32(0, 9); p.set([112, 72, 89, 115], 4); const m = Math.round((Number(c.dataset.dpi) || 300) / 0.0254); v.setUint32(8, m); v.setUint32(12, m); p[16] = 1;
   let crc = ~0; for (const x of p.subarray(4, 17)) { crc ^= x; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1)); } v.setUint32(17, ~crc >>> 0);
   return new Blob([b.subarray(0, 33), p, b.subarray(33)], { type: 'image/png' });
 }

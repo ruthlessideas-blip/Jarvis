@@ -45,12 +45,16 @@ npm run catalog   # refresh blanks from Printful's public catalog, about 15 minu
 | `docs/merch-platforms.md` | What the leading merch sites do best, and what was built from it |
 | `docs/photo-credits.md` | Photo sources, license and how they were edited |
 
+## Phones
+
+Below 600 px the menu sits at the bottom and the garment stays in view above the tools. One finger moves art, two fingers size and turn it. Files go to the share sheet. iPhones cannot make a picture above 16.7 million pixels, so large print sheets there come out just under 300 DPI, or about 249 DPI on a 15 × 18 in sheet.
+
 ## Private server
 
 `server/worker.js` is a Cloudflare Worker for one owner. It hosts the app behind a password, saves work in D1 and pictures in KV, and creates products in a Printful "Manual order / API" store. The Printful token is encrypted with a Worker secret and never sent back to the browser. It has no code that places orders.
 
 - **Bindings:** `DB` (D1, tables in `server/schema.sql`), `KV`, `MASTER` (secret, 32 random bytes as hex), `SETUP_HASH` (SHA-256 of a one-time setup code), and `UPLOAD_HASH` only while uploading the app.
-- **Update the app:** build, add `data-server="1"` to the first `<html>` tag only, set `UPLOAD_HASH`, `PUT /api/app` with the code in `x-upload`, then remove `UPLOAD_HASH`. Always keep the existing `MASTER`, or the saved Printful token cannot be read.
+- **Update the app:** build, run `node server/page.mjs` to make `dist/server.html`, set `UPLOAD_HASH`, `PUT /api/app` with the code in `x-upload`, then remove `UPLOAD_HASH`. Always keep the existing `MASTER`, or the saved Printful token cannot be read.
 - **Lost password:** delete the `pw` row in `meta`, set a new `SETUP_HASH`, and open `/#setup=<code>`.
 - **Print files** sit at links that cannot be guessed and expire after 30 days. Printful downloads them from there.
 

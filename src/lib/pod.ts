@@ -1,7 +1,7 @@
 // Print on demand: which sites, what file each one wants, and how a design becomes something they can make.
 import { FAMILIES, shapeOf } from './garments.ts';
 import { hex } from './art.ts';
-import { aspectOf, printFile, type Ctx } from './render.ts';
+import { maxArea, aspectOf, printFile, type Ctx } from './render.ts';
 import { blankOf, blanksFor, inches } from './craft.ts';
 import type { Blank, Brand, Design, Family, Layer, Side, Tech } from './types.ts';
 
@@ -50,7 +50,7 @@ const TOPS: Family[] = ['tee', 'croptee', 'longsleeve', 'tank', 'jersey', 'hoodi
 const turned = (src: HTMLCanvasElement, rot: number) => { if (!rot) return src; const a = (rot * Math.PI) / 180, s = Math.abs(Math.sin(a)), c = Math.abs(Math.cos(a)), o = document.createElement('canvas'); o.width = Math.ceil(src.width * c + src.height * s); o.height = Math.ceil(src.width * s + src.height * c); const g = o.getContext('2d')!; g.translate(o.width / 2, o.height / 2); g.rotate(a); g.drawImage(src, -src.width / 2, -src.height / 2); return o; };
 /** Draws art at its real place on a print sheet measured in inches. */
 export function sheetOf(d: Design, a: Layer[], sheet: [number, number], ctx: Ctx): HTMLCanvasElement {
-  const c = document.createElement('canvas'), k = Math.min(300, 6000 / Math.max(...sheet)); c.width = Math.round(sheet[0] * k); c.height = Math.round(sheet[1] * k); const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
+  const c = document.createElement('canvas'), k = Math.min(300, 6000 / Math.max(...sheet), Math.sqrt(maxArea() / (sheet[0] * sheet[1]))); c.dataset.dpi = String(k); c.width = Math.round(sheet[0] * k); c.height = Math.round(sheet[1] * k); const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
   for (const l of a) { const p = printFile(l, d, ctx); if (!p) throw new Error('artwork is still loading'); const q = slot(l, d, aspectOf(l, ctx), sheet); g.save(); g.translate((q.x + q.w / 2) * k, (q.y + q.h / 2) * k); g.rotate((l.rot * Math.PI) / 180); g.drawImage(p.canvas, (-q.w / 2) * k, (-q.h / 2) * k, q.w * k, q.h * k); g.restore(); } return c;
 }
 /** Why the server cannot send this one by itself, or null when it can. */

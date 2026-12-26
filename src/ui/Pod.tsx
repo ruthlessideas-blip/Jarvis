@@ -10,7 +10,7 @@ import { render, sourceOf, thumb, type Ctx } from '../lib/render.ts';
 import { newLayer } from '../lib/samples.ts';
 import { addArt, artBlob, edit, openDesign, save, uid, type State } from '../lib/store.ts';
 import type { Brand, Design, Family, Layer, Side } from '../lib/types.ts';
-import { Field, Modal, money, Num, on, Range, Swatches } from './bits.tsx';
+import { Bigger, panelTop, Field, Modal, money, Num, on, Range, Swatches } from './bits.tsx';
 import { Kit } from './Kit.tsx';
 import { Direct } from './Direct.tsx';
 import { onServer } from '../lib/server.ts';
@@ -40,7 +40,7 @@ function Start({ s, brand }: { s: State; brand: Brand }) {
   const dr = useDraw(async (b) => start(brand, await addArt(b), short(idea), idea.trim()));
   const pic = async (file?: File) => { if (!file) return; if (!file.type.startsWith('image/')) return setMsg(`${file.name} is not a picture.`); try { start(brand, await addArt(file), short(file.name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' '))); } catch { setMsg(`${file.name} could not be opened. Save it as PNG or JPG and try again.`); } };
   return <main className="page pod" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void pic(e.dataTransfer.files[0]); }}>
-    <header className="head"><h1>Dream it, print it, sell it</h1></header><p>Start with a picture or just words. It goes on a real garment, then to a print site that makes and ships each order for you.</p>
+    <header className="head"><h1>Dream it, print it</h1></header><p>Start with a picture or just words. It goes on a real garment, then to a print site that makes and ships each order for you.</p>
     <div className="begin" style={{ background: brand.colors[0], color: on(brand.colors[0]) }}>
       <section><h2>Describe the dream</h2><label htmlFor="idea">What do you see?</label><textarea id="idea" rows={4} maxLength={900} value={idea} placeholder="A sleepy tiger surfing a crescent moon" onChange={(e) => setIdea(e.target.value)} />
         <div className="chips" role="group" aria-label="Style">{STYLES.map(([n], i) => <button key={n} aria-pressed={style === i} onClick={() => setStyle(i)}>{n}</button>)}</div>
@@ -56,9 +56,9 @@ type Step = (typeof STEPS)[number][0];
 function Flow({ s, d, brand, go, restart }: { s: State; d: Design; brand: Brand; go: (p: string) => void; restart: () => void }) {
   const [step, setStep] = useState<Step>(d.pod?.site ? 'send' : 'product'), [side, setSide] = useState<Side>(d.layers[0]?.side || 'front'), [sel, setSel] = useState(d.layers[0]?.id || ''), [tools, setTools] = useState(false), pane = useRef<HTMLElement>(null);
   const ctx = useMemo(() => ctxFor(brand), [brand, s.artTick]), l = d.layers.find((x) => x.id === sel) || d.layers[0], bg = brand.colors[0], i = STEPS.findIndex(([k]) => k === step), block = routeFit(d, 'pod');
-  const to = (k: Step) => { setStep(k); pane.current?.scrollTo(0, 0); };
+  const to = (k: Step) => { setStep(k); panelTop(pane.current); };
   return <main className="studio">
-    <section className="stage" style={{ background: bg, color: on(bg) }}><header><input id="design-name" aria-label="Product name" value={d.name} onChange={(e) => edit((q) => ({ ...q, name: e.target.value }))} /><div className="tools"><button onClick={restart}>Start another</button></div></header>
+    <section className="stage" style={{ background: bg, color: on(bg) }}><header><input id="design-name" aria-label="Product name" value={d.name} onChange={(e) => edit((q) => ({ ...q, name: e.target.value }))} /><div className="tools"><button onClick={restart}>Start another</button><Bigger /></div></header>
       <Stage key={d.id + side} d={d} side={side} ctx={ctx} sel={sel} onSel={setSel} />
       <footer><div className="seg" role="group" aria-label="Side">{(['front', 'back'] as Side[]).map((x) => <button key={x} aria-pressed={side === x} onClick={() => setSide(x)}>{x === 'front' ? 'Front' : 'Back'}</button>)}</div><p>{blankOf(d) ? `${blankOf(d)!.brand} ${blankOf(d)!.model}` : FAMILIES[d.family].label}</p></footer></section>
     <aside ref={pane}><div className="tabs" role="tablist">{STEPS.map(([k, n], j) => <button role="tab" key={k} aria-selected={k === step} onClick={() => to(k)}>{j + 1}. {n}</button>)}</div>

@@ -9,7 +9,7 @@ import { addArt, art, canRedo, canUndo, edit, redo, save, uid, undo, type State 
 import type { Brand, Design, Fabric, Family, Layer, Look, Side, Status, Tech, Wash } from '../lib/types.ts';
 import { dropBackground } from '../lib/art.ts';
 import { trim } from '../lib/render.ts';
-import { Field, FONTS, money, Num, on, Range, Swatches } from './bits.tsx';
+import { Bigger, panelTop, Field, FONTS, money, Num, on, Range, Swatches } from './bits.tsx';
 import { Stage } from './Stage.tsx';
 import { Stitch } from './Stitch.tsx';
 import { Kit } from './Kit.tsx';
@@ -44,12 +44,12 @@ export function Studio({ s, d, brand, brands }: { s: State; d: Design; brand: Br
   return (
     <main className="studio">
       <section className={'stage' + (over ? ' over' : '')} style={{ background: bg, color: on(bg) }} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void upload(e.dataTransfer.files); }}>
-        <header><input id="design-name" aria-label="Product name" value={d.name} onChange={(e) => edit((q) => ({ ...q, name: e.target.value }))} /><div className="tools"><button onClick={undo} disabled={!canUndo()}>Undo</button><button onClick={redo} disabled={!canRedo()}>Redo</button></div></header>
+        <header><input id="design-name" aria-label="Product name" value={d.name} onChange={(e) => edit((q) => ({ ...q, name: e.target.value }))} /><div className="tools"><button onClick={undo} disabled={!canUndo()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10H9" /></svg><span>Undo</span></button><button onClick={redo} disabled={!canRedo()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5 4 4-4 4M20 9H10a5 5 0 0 0 0 10h5" /></svg><span>Redo</span></button><Bigger /></div></header>
         <Stage key={d.id + side} d={d} side={side} ctx={ctx} sel={sel} onSel={(id) => { setSel(id); if (id) setTab('art'); }} />
         <footer><div className="seg" role="group" aria-label="Side">{(['front', 'back'] as Side[]).map((x) => <button key={x} aria-pressed={side === x} onClick={() => setSide(x)}>{x === 'front' ? 'Front' : 'Back'}</button>)}</div>{looks.length > 0 && <div className="seg" role="group" aria-label="View">{looks.map((x) => <button key={x.set} aria-pressed={model === x.set} onClick={() => edit((q) => ({ ...q, model: x.set }))}>{x.label}</button>)}<button aria-pressed={model === 'flat'} onClick={() => edit((q) => ({ ...q, model: 'flat' }))}>Pattern</button></div>}<p>{shot?.note || why || `${[d, ...(d.pieces || [])].map((x) => FAMILIES[x.family].label).join(' + ')}${blankOf(d) && !d.pieces?.length ? `, ${blankOf(d)!.brand} ${blankOf(d)!.model}` : ''}`}</p></footer>
       </section>
       <aside>
-        <div className="tabs" role="tablist">{([['garment', 'Garment'], ['stitch', 'Stitch'], ['art', 'Artwork'], ['make', 'Make it']] as const).map(([k, n]) => <button role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
+        <div className="tabs" role="tablist">{([['garment', 'Garment'], ['stitch', 'Stitch'], ['art', 'Artwork'], ['make', 'Make it']] as const).map(([k, n]) => <button role="tab" key={k} aria-selected={tab === k} onClick={(e) => { setTab(k); panelTop(e.currentTarget.closest('aside')); }}>{n}</button>)}</div>
         {msg && <p className="note bad" role="status">{msg}</p>}
         {tab === 'garment' && <Garment d={d} brand={brand} ctx={ctx} setMsg={setMsg} />}
         {tab === 'stitch' && <Stitch d={d} brand={brand} brands={brands} ctx={ctx} />}

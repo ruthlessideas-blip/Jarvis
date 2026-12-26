@@ -384,9 +384,11 @@ export function thumb(d: Design, ctx: Ctx, side: Side = d.layers.some((l) => l.s
   return t.toDataURL('image/webp', 0.85);
 }
 /** Print file: the artwork alone, transparent, at real size. */
+/** iPhones and iPads return a blank picture above 16.7 million pixels, so files there stay just under. */
+export const maxArea = () => (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 16.7e6 : Infinity);
 export function printFile(l: Layer, d: Design, ctx: Ctx): { canvas: HTMLCanvasElement; dpi: number } | undefined {
   const src = sourceOf(l, ctx); if (!src) return; const inches = l.w / shapeOf(d.family, l.side).perInch, dpi = l.kind === 'text' ? 300 : Math.min(300, Math.round(src.width / inches));
-  const w = Math.min(5400, Math.round(inches * 300)), c = cv(w, (w * src.height) / src.width), g = g2(c); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+  const w = Math.min(5400, Math.round(inches * 300), Math.floor(Math.sqrt((maxArea() * src.width) / src.height))), c = cv(w, (w * src.height) / src.width), g = g2(c); c.dataset.dpi = String(w / inches); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
   if (l.look !== 'original') { const im = g.getImageData(0, 0, c.width, c.height); applyLook(im, l.look, ctx.ink, ctx.ink2); g.putImageData(im, 0, 0); }
   return { canvas: c, dpi };
 }
