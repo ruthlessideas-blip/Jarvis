@@ -48,13 +48,18 @@ export function slot(l: Pick<Layer, 'x' | 'y' | 'w' | 'side'>, d: Pick<Design, '
 export interface PodFile { id: string; label: string; make: () => HTMLCanvasElement }
 const TOPS: Family[] = ['tee', 'croptee', 'longsleeve', 'tank', 'jersey', 'hoodie', 'ziphoodie', 'crewneck'];
 const turned = (src: HTMLCanvasElement, rot: number) => { if (!rot) return src; const a = (rot * Math.PI) / 180, s = Math.abs(Math.sin(a)), c = Math.abs(Math.cos(a)), o = document.createElement('canvas'); o.width = Math.ceil(src.width * c + src.height * s); o.height = Math.ceil(src.width * s + src.height * c); const g = o.getContext('2d')!; g.translate(o.width / 2, o.height / 2); g.rotate(a); g.drawImage(src, -src.width / 2, -src.height / 2); return o; };
+/** Draws art at its real place on a print sheet measured in inches. */
+export function sheetOf(d: Design, a: Layer[], sheet: [number, number], ctx: Ctx): HTMLCanvasElement {
+  const c = document.createElement('canvas'), k = Math.min(300, 6000 / Math.max(...sheet)); c.width = Math.round(sheet[0] * k); c.height = Math.round(sheet[1] * k); const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
+  for (const l of a) { const p = printFile(l, d, ctx); if (!p) throw new Error('artwork is still loading'); const q = slot(l, d, aspectOf(l, ctx), sheet); g.save(); g.translate((q.x + q.w / 2) * k, (q.y + q.h / 2) * k); g.rotate((l.rot * Math.PI) / 180); g.drawImage(p.canvas, (-q.w / 2) * k, (-q.h / 2) * k, q.w * k, q.h * k); g.restore(); } return c;
+}
+/** Why the server cannot send this one by itself, or null when it can. */
+export function noDirect(d: Design): string | null { const ls = d.layers.filter((l) => !l.hidden), b = blankOf(d); if (!ls.length) return 'Add art first.'; if (!TOPS.includes(d.family)) return 'Direct sending covers shirts, tanks and hoodies so far.'; if (!b?.techniques.some((t) => CLEAN.includes(t))) return 'This garment cannot be printed on directly.'; if (ls.some((l) => l.tech === 'embroidery')) return 'Embroidery needs thread colors picked on Printful.'; if (ls.some((l) => l.zone === 'sleeves' || l.zone === 'hood')) return 'Sleeve and hood art has to be placed on Printful.'; return null; }
 /** One file per printed side, plus one per embroidery or sleeve piece. */
 export function podFiles(d: Design, s: Site, ctx: Ctx): PodFile[] {
   const ls = d.layers.filter((l) => !l.hidden), sheet = TOPS.includes(d.family) ? s.sheet : undefined, whole = (l: Layer) => !!sheet && l.tech !== 'embroidery' && l.zone !== 'sleeves' && l.zone !== 'hood', out: PodFile[] = [];
   const get = (l: Layer) => { const p = printFile(l, d, ctx); if (!p) throw new Error('artwork is still loading'); return p.canvas; };
-  if (sheet) for (const side of ['front', 'back'] as Side[]) { const a = ls.filter((l) => l.side === side && whole(l)); if (a.length) out.push({ id: side, label: `${side === 'front' ? 'Front' : 'Back'} print file`, make: () => {
-    const c = document.createElement('canvas'); c.width = sheet[0] * 300; c.height = sheet[1] * 300; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
-    for (const l of a) { const q = slot(l, d, aspectOf(l, ctx), sheet); g.save(); g.translate((q.x + q.w / 2) * 300, (q.y + q.h / 2) * 300); g.rotate((l.rot * Math.PI) / 180); g.drawImage(get(l), (-q.w / 2) * 300, (-q.h / 2) * 300, q.w * 300, q.h * 300); g.restore(); } return c; } }); }
+  if (sheet) for (const side of ['front', 'back'] as Side[]) { const a = ls.filter((l) => l.side === side && whole(l)); if (a.length) out.push({ id: side, label: `${side === 'front' ? 'Front' : 'Back'} print file`, make: () => sheetOf(d, a, sheet, ctx) }); }
   for (const l of ls.filter((x) => !whole(x))) out.push({ id: l.id, label: `${l.name}, ${inches(l, d).toFixed(1)} in wide`, make: () => turned(get(l), l.zone === 'sleeves' ? 0 : l.rot) });
   return out;
 }

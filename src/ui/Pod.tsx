@@ -12,6 +12,8 @@ import { addArt, artBlob, edit, openDesign, save, uid, type State } from '../lib
 import type { Brand, Design, Family, Layer, Side } from '../lib/types.ts';
 import { Field, Modal, money, Num, on, Range, Swatches } from './bits.tsx';
 import { Kit } from './Kit.tsx';
+import { Direct } from './Direct.tsx';
+import { onServer } from '../lib/server.ts';
 import { Stage } from './Stage.tsx';
 import { ctxFor, moveTo, newDesign } from './Studio.tsx';
 
@@ -111,6 +113,7 @@ function SendStep({ d, brand, ctx, block }: { d: Design; brand: Brand; ctx: Ctx;
   return <><div className="profit" style={{ background: brand.colors[0], color: on(brand.colors[0]) }}><strong>{money(keep)}</strong><span>kept on each sale before shipping, fees and ads. It costs about {money(cost.unit)} to make{site.id === 'printful' ? `, from Printful's catalog on ${CATALOG.fetched}` : `. That is Printful's price, so check ${site.name}'s own`}.</span></div>
     <Field label="Your price"><Num id="retail" value={d.retail} onChange={(v) => edit((q) => ({ ...q, retail: v }))} /></Field>{keep < d.retail * goal - 0.01 && <button onClick={() => edit((q) => ({ ...q, retail: suggestRetail(cost.unit, brand) }))}>Price it at {money(suggestRetail(cost.unit, brand))} to keep {Math.round(goal * 100)}%</button>}
     {checks.length > 0 && <ul className="checks">{checks.map((c, i) => <li key={i} className={c.level}><b>{c.level === 'stop' ? 'Fix' : 'Watch'}</b>{c.text}</li>)}</ul>}
+    {site.id === 'printful' && (onServer ? <Direct d={d} brand={brand} ctx={ctx} stop={checks.some((c) => c.level === 'stop')} /> : <p className="note">On your own server version, this step sends the product for you.</p>)}
     <ol className="send"><li><h3>Save the art</h3><small>{files.some((f) => f.id === 'front' || f.id === 'back') ? `${site.file}. ` : 'Art only, real size at 300 DPI. '}See-through background, sized for {site.name}.</small><div className="row">{files.map((f) => <button key={f.id} className="main" onClick={() => out(f.label, async () => saveFile(`${slug(d.name)}-${slug(site.name)}-${slug(f.label)}.png`, await pngAt300(f.make())))}>{f.label}</button>)}</div></li>
       <li><h3>Save the photos</h3><div className="row"><button onClick={() => photo('front')}>Front photo</button><button onClick={() => photo('back')}>Back photo</button></div></li>
       <li><h3>Copy the listing</h3><p className="words"><b>{words.title}</b>{'\n'}{words.text}</p><div className="row"><button onClick={put('Title', words.title)}>Title</button><button onClick={put('Description', words.text)}>Description</button><button onClick={put('Tags', words.tags)}>Tags</button></div></li>

@@ -45,9 +45,20 @@ npm run catalog   # refresh blanks from Printful's public catalog, about 15 minu
 | `docs/merch-platforms.md` | What the leading merch sites do best, and what was built from it |
 | `docs/photo-credits.md` | Photo sources, license and how they were edited |
 
+## Private server
+
+`server/worker.js` is a Cloudflare Worker for one owner. It hosts the app behind a password, saves work in D1 and pictures in KV, and creates products in a Printful "Manual order / API" store. The Printful token is encrypted with a Worker secret and never sent back to the browser. It has no code that places orders.
+
+- **Bindings:** `DB` (D1, tables in `server/schema.sql`), `KV`, `MASTER` (secret, 32 random bytes as hex), `SETUP_HASH` (SHA-256 of a one-time setup code), and `UPLOAD_HASH` only while uploading the app.
+- **Update the app:** build, add `data-server="1"` to the first `<html>` tag only, set `UPLOAD_HASH`, `PUT /api/app` with the code in `x-upload`, then remove `UPLOAD_HASH`. Always keep the existing `MASTER`, or the saved Printful token cannot be read.
+- **Lost password:** delete the `pw` row in `meta`, set a new `SETUP_HASH`, and open `/#setup=<code>`.
+- **Print files** sit at links that cannot be guessed and expire after 30 days. Printful downloads them from there.
+
 ## Not built yet
 
-- Direct upload to Printful, Printify, Gelato or Apliiq. Their APIs need a private key per account, which has to sit on a server and never in this page.
+- Direct sending to Printify, Gelato and Apliiq, and embroidery, sleeves and hats on Printful.
+- Placing or paying for orders, and creating listings in a Shopify store.
+- Drawing from words on the private server. It works in the Claude version.
 
 - Photos of people in caps, dresses, polos, tanks, shorts, leggings, skirts and other accessories, and back views of hoods and jackets.
 - Placing orders with Printful or any other partner. That needs an account key and a small server, because keys cannot live in a web page.

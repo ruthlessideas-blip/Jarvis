@@ -32,7 +32,7 @@ export interface Design {
   layers: Layer[]; qty: number; retail: number; blankCost?: number; status: Status; thumb?: string; tv?: number; updated: number;
   pieces?: Piece[]; seam?: { finish: Finish; thread: string }; model?: string; extras?: string[]; badge?: string;
   /** Set once the design is in print on demand mode. */
-  pod?: { site?: string; link?: string }; dream?: string;
+  pod?: { site?: string; link?: string; sent?: string }; dream?: string;
 }
 export interface Collab {
   id: string; name: string; a: string; b: string; splitA: number; units: number;

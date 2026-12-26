@@ -2,10 +2,11 @@
 import { useSyncExternalStore } from 'react';
 import type { Brand, Collab, Design } from './types.ts';
 import { sampleData } from './samples.ts';
+import { api, onServer } from './server.ts';
 
 export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-5);
 type Kind = 'brands' | 'designs' | 'collabs';
-export interface State { ready: boolean; brands: Brand[]; designs: Design[]; collabs: Collab[]; brandId: string; designId: string; where: 'cloud' | 'device' | 'memory'; error: string; artTick: number }
+export interface State { ready: boolean; brands: Brand[]; designs: Design[]; collabs: Collab[]; brandId: string; designId: string; where: 'cloud' | 'server' | 'device' | 'memory'; error: string; artTick: number }
 let state: State = { ready: false, brands: [], designs: [], collabs: [], brandId: '', designId: '', where: 'device', error: '', artTick: 0 };
 const subs = new Set<() => void>();
 export const get = () => state;
@@ -46,6 +47,10 @@ async function cloud(): Promise<Backend | null> {
     seeded: () => db.doc('meta/app').set({ seeded: true }),
   };
 }
+const server = (): Backend => ({
+  where: 'server', load: () => api('GET', 'data'), put: (k, v) => api('PUT', `data/${k}/${v.id}`, v), del: (k, id) => api('DELETE', `data/${k}/${id}`),
+  putArt: (id, b) => api('PUT', `art/${id}`, b), getArt: async (id) => { const r = await fetch(`/api/art/${id}`); if (r.status === 404) return; if (!r.ok) throw new Error('The server did not answer.'); return r.blob(); }, seeded: () => api('POST', 'seeded'),
+});
 const mem = (): Backend => ({ where: 'memory', load: async () => ({ brands: [], designs: [], collabs: [], seeded: false }), put: async () => {}, del: async () => {}, putArt: async () => {}, getArt: async () => undefined, seeded: async () => {} });
 
 let be: Backend;
@@ -89,7 +94,7 @@ export const clearError = () => set({ error: '' });
 
 export async function boot() {
   // Never fall back to an empty device store when saved cloud work simply failed to answer.
-  let c: Backend | null; try { c = await cloud(); } catch (e) { set({ error: `Could not open your saved work: ${(e as Error).message}. Reload to try again.` }); return; }
+  let c: Backend | null; try { c = onServer ? server() : await cloud(); } catch (e) { set({ error: `Could not open your saved work: ${(e as Error).message}. Reload to try again.` }); return; }
   try { be = c || (await idb()); } catch { be = mem(); }
   let l; try { l = await be.load(); } catch (e) { set({ error: `Could not open your saved work: ${(e as Error).message}. Reload to try again.` }); return; }
   if (!l.seeded && !l.brands.length) {
