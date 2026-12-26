@@ -1,12 +1,14 @@
 // Garment construction. Every shape is drawn as real pattern panels in a 1000 x 1100 space,
 // so artwork can be cut to a panel, bend over its folds and stop at its seams.
+import type { Fit } from './stitch.ts';
 import type { Fabric, Family, Side, Zone } from './types.ts';
 
 export const W = 1000, H = 1100;
 export type Role = 'body' | 'sleeve' | 'trim' | 'inside';
-export interface Panel { path: Path2D; role: Role; zone: Zone | 'none' }
+export interface Panel { path: Path2D; role: Role; zone: Zone | 'none'; arm?: 'L' | 'R' }
 export interface Stroke { path: Path2D; w: number; v: number }
 export interface Shape {
+  fit: Fit;
   panels: Panel[]; seams: Path2D[]; stitches: Path2D[]; folds: Stroke[]; hardware: { path: Path2D; fill: string }[];
   perInch: number; top?: { y: number; name: string }; label?: { x: number; y: number };
   spots: Record<string, { side: Side; zone: Zone; x: number; y: number; w: number }>;
@@ -53,8 +55,9 @@ function upper(o: Upper, side: Side): Shape {
   const { y0, nw, nd, sw, bw, ay, hw, hy } = o;
   const back = side === 'back';
   const sy = y0 + 42;
-  const s: Shape = { panels: [], seams: [], stitches: [], folds: [], hardware: [], perInch: (2 * bw) / o.wIn, top: { y: y0, name: 'high shoulder point' }, spots: {} };
+  const s: Shape = { panels: [], seams: [], stitches: [], folds: [], hardware: [], fit: { kind: 'upper', y0, ay, hy, bw, hw, sw: o.sl ? sw : sw - 10, neck: 0, arms: !!(o.sl && o.cw), hood: o.neck === 'hood', box: [C - bw, y0, C + bw, hy] }, perInch: (2 * bw) / o.wIn, top: { y: y0, name: 'high shoulder point' }, spots: {} };
   const depth = back ? Math.min(26, nd) : nd;
+  s.fit.neck = o.neck === 'hood' ? y0 + (back ? 92 : 112) : y0 + depth;
   const hemY = o.hem ? hy - o.hem : hy;
   const vee = o.neck === 'v' && !back;
 
@@ -79,7 +82,7 @@ function upper(o: Upper, side: Side): Shape {
       const k = 17, line = P(`M${R(c1[0] - cos * k)} ${R(c1[1] - sin * k)}L${R(c2[0] - cos * k)} ${R(c2[1] - sin * k)}`);
       s.stitches.push(line, mirror(line));
     }
-    for (const [p, role, zone] of both) s.panels.push({ path: p, role, zone }, { path: mirror(p), role, zone });
+    for (const [p, role, zone] of both) s.panels.push({ path: p, role, zone, arm: 'R' }, { path: mirror(p), role, zone, arm: 'L' });
     // Elbow and underarm folds.
     const n = long ? 7 : 3;
     for (let i = 0; i < n; i++) {
@@ -186,7 +189,7 @@ function upper(o: Upper, side: Side): Shape {
 
 function lower(o: { top: number; waist: number; hip: number; hemY: number; leg: number; gap: number; cuff?: number; band: number; wIn: number; skirt?: boolean; tight?: boolean }, side: Side): Shape {
   const { top, waist, hip, hemY, leg, gap, band } = o;
-  const s: Shape = { panels: [], seams: [], stitches: [], folds: [], hardware: [], perInch: (2 * hip) / o.wIn, top: { y: top, name: 'top of the waistband' }, spots: {} };
+  const s: Shape = { panels: [], seams: [], stitches: [], folds: [], hardware: [], fit: { kind: 'lower', y0: top, ay: top + 150, hy: hemY, bw: hip, hw: leg + gap, sw: waist, neck: top + band, arms: false, hood: false, box: [C - (o.skirt ? leg : Math.max(hip, leg + gap)), top, C + (o.skirt ? leg : Math.max(hip, leg + gap)), hemY] }, perInch: (2 * hip) / o.wIn, top: { y: top, name: 'top of the waistband' }, spots: {} };
   const crotch = top + 300, end = hemY - (o.cuff ?? 0), bot = top + band;
   if (o.skirt) {
     s.panels.push({ path: P(`M${C - waist} ${bot}H${C + waist}Q${C + hip} ${top + 170} ${C + leg} ${hemY}Q${C} ${hemY + 40} ${C - leg} ${hemY}Q${C - hip} ${top + 170} ${C - waist} ${bot}Z`), role: 'body', zone: 'body' });
@@ -216,8 +219,9 @@ function lower(o: { top: number; waist: number; hip: number; hemY: number; leg: 
   return s;
 }
 
+const BOX: Partial<Record<Family, Fit['box']>> = { cap: [150, 245, 850, 818], bucket: [155, 300, 845, 860], beanie: [208, 240, 792, 868], tote: [188, 350, 812, 995], bag: [250, 165, 750, 965], socks: [120, 130, 880, 985] };
 function accessory(f: Family, side: Side): Shape {
-  const s: Shape = { panels: [], seams: [], stitches: [], folds: [], hardware: [], perInch: 60, spots: {} };
+  const box = BOX[f]!, s: Shape = { fit: { kind: 'item', y0: box[1], ay: (box[1] + box[3]) / 2, hy: box[3], bw: (box[2] - box[0]) / 2, hw: (box[2] - box[0]) / 2, sw: (box[2] - box[0]) / 2, neck: box[1], arms: false, hood: false, box }, panels: [], seams: [], stitches: [], folds: [], hardware: [], perInch: 60, spots: {} };
   const back = side === 'back';
   const spot = (y: number, w: number, full: number, x = C) => { s.spots.center = { side: 'front', zone: 'body', x, y, w }; s.spots.full = { side: 'front', zone: 'body', x, y, w: full }; s.spots.fullBack = { side: 'back', zone: 'body', x, y, w }; };
   const body = (d: string) => s.panels.push({ path: P(d), role: 'body', zone: 'body' });
@@ -314,3 +318,15 @@ export function shapeOf(f: Family, side: Side): Shape {
   return s;
 }
 export const SPOT_LABELS: Record<string, string> = { leftChest: 'Left chest', center: 'Center', full: 'Full front', sleeve: 'Sleeve', hood: 'Hood', upperBack: 'Upper back', fullBack: 'Full back' };
+
+export type Part = 'all' | 'arms' | 'torso' | 'hood';
+const inPart = (p: Panel, part: Part) => part === 'all' || (part === 'arms' ? !!p.arm : part === 'hood' ? p.zone === 'hood' || (p.role === 'inside' && !p.arm) : !p.arm);
+/** A garment moved and scaled into another garment's space, optionally only some of its panels. */
+export function placed(f: Family, side: Side, m: [number, number, number, number], part: Part): Shape {
+  const key = `${f}${side}${m.map((v) => v.toFixed(3))}${part}`, hit = cache.get(key); if (hit) return hit;
+  const s = shapeOf(f, side), M = new DOMMatrix([m[0], 0, 0, m[1], m[2], m[3]]), t = (p: Path2D) => { const q = new Path2D(); q.addPath(p, M); return q; };
+  const out: Shape = { ...s, panels: s.panels.filter((p) => inPart(p, part)).map((p) => ({ ...p, path: t(p.path) })), seams: s.seams.map(t), stitches: s.stitches.map(t), folds: s.folds.map((x) => ({ ...x, path: t(x.path) })), hardware: s.hardware.map((x) => ({ ...x, path: t(x.path) })), label: s.label && { x: s.label.x * m[0] + m[2], y: s.label.y * m[1] + m[3] } };
+  if (cache.size > 160) for (const k of [...cache.keys()].slice(0, 60)) if (k.includes(',')) cache.delete(k);
+  cache.set(key, out); return out;
+}
+export const fitOf = (f: Family, side: Side = 'front') => shapeOf(f, side).fit;

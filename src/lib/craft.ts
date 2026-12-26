@@ -10,12 +10,16 @@ export const CATALOG = catalog as unknown as { source: string; fetched: string; 
 export const blanksFor = (f: Family) => CATALOG.products.filter((p) => p.family === f).sort((a, b) => a.from - b.from);
 export const blankOf = (d: Design) => CATALOG.products.find((p) => p.id === d.blankId);
 
-export type Route = 'pod' | 'shop' | 'factory';
+export type Route = 'pod' | 'shop' | 'rework' | 'factory';
 export const ROUTES: Record<Route, { label: string; min: number; time: string; note: string; partners: { name: string; url: string; note: string }[] }> = {
   pod: { label: 'Print on demand', min: 1, time: 'Made per order', note: 'No stock and no minimum. The highest cost per piece.', partners: [
     { name: 'Printful', url: 'https://www.printful.com', note: 'Runs most of its own facilities. The blanks here are its live catalog.' },
     { name: 'Printify', url: 'https://printify.com', note: 'Marketplace of 70+ print providers, so price and quality vary by provider.' },
-    { name: 'Gelato', url: 'https://www.gelato.com', note: 'Routes each order to a partner near the customer.' }] },
+    { name: 'Gelato', url: 'https://www.gelato.com', note: 'Routes each order to a partner near the customer.' },
+    { name: 'Apliiq', url: 'https://www.apliiq.com', note: 'Streetwear focus. Sews your woven labels on as orders come in, from 100 labels.' }] },
+  rework: { label: 'Rework studio', min: 1, time: 'Ask for a quote', note: 'Buys finished garments, cuts them apart and sews them back together. Best for one-offs and small drops.', partners: [
+    { name: 'Frankie Collective', url: 'https://frankiecollective.ca', note: 'Reworks garments you mail in, such as a jersey into a zip hoodie.' },
+    { name: "Maker's Row", url: 'https://makersrow.com', note: 'Post the project and ask small-batch US factories for a rework quote.' }] },
   shop: { label: 'Local decorator', min: 24, time: 'Ask for a quote', note: 'You buy blanks, a shop decorates them. Best value from about 24 pieces.', partners: [
     { name: 'Rush Order Tees', url: 'https://www.rushordertees.com', note: 'Screen print, DTG and embroidery.' },
     { name: 'Custom Ink', url: 'https://www.customink.com', note: 'Group orders with design help.' },
@@ -33,6 +37,8 @@ export function routeFit(d: Design, r: Route): string | null {
   const ls = shown(d), b = blankOf(d);
   const need = ls.find((l) => FACTORY.includes(l.tech));
   if (r === 'factory') return null;
+  if (r === 'rework') return !d.pieces?.length ? 'For garments stitched from two or more. Add one in the Stitch tab.' : need ? `${TECHS.find((x) => x.id === need.tech)!.label} is built while the garment is being made, so it needs cut and sew.` : null;
+  if (d.pieces?.length) return r === 'pod' ? 'On-demand printers decorate finished garments. They will not cut two apart and sew them together.' : 'Decorators print on finished garments. Have it sewn first by a rework studio, or use cut and sew.';
   const name = (t: Tech) => TECHS.find((x) => x.id === t)!.label;
   if (need) return `${name(need.tech)} is built while the garment is being made, so it needs cut and sew.`;
   if (r === 'shop') return null;
@@ -42,7 +48,7 @@ export function routeFit(d: Design, r: Route): string | null {
   const off = ls.find((l) => !POD[l.tech]!.some((t) => b.techniques.includes(t))); if (off) return `${b.brand} ${b.model} is not set up for ${name(off.tech).toLowerCase()}. Pick another blank or technique.`;
   return null;
 }
-export const bestRoute = (d: Design): Route => { const p = !routeFit(d, 'pod'), s = !routeFit(d, 'shop'); return p && (d.qty < 24 || !s) ? 'pod' : s ? 'shop' : 'factory'; };
+export const bestRoute = (d: Design): Route => { if (d.pieces?.length) return routeFit(d, 'rework') || d.qty >= 50 ? 'factory' : 'rework'; const p = !routeFit(d, 'pod'), s = !routeFit(d, 'shop'); return p && (d.qty < 24 || !s) ? 'pod' : s ? 'shop' : 'factory'; };
 
 const BLANK: Record<Family, number> = { tee: 4.5, croptee: 5.5, longsleeve: 7, tank: 4.5, polo: 11, jersey: 12, bra: 11, hoodie: 17, ziphoodie: 21, crewneck: 14, jacket: 28, varsity: 48, dress: 16, skirt: 14, pants: 17, leggings: 14, shorts: 13, cap: 5.5, bucket: 6.5, beanie: 4.5, tote: 4, bag: 18, socks: 3 };
 export const inches = (l: Layer, d: Design) => l.w / shapeOf(d.family, l.side).perInch;
@@ -64,6 +70,19 @@ function decorate(l: Layer, d: Design, ctx: Ctx): { unit: number; setup: number 
     case 'jacquard': return { unit: 4, setup: 320 };
   }
 }
+/** Finishing touches customers associate with a real brand. Planning costs. */
+export const EXTRAS: { id: string; label: string; unit: number; note: string }[] = [
+  { id: 'neck', label: 'Printed neck label', unit: 1.5, note: 'Your name inside the collar in place of the maker\'s tag.' },
+  { id: 'woven', label: 'Woven label', unit: 1.2, note: 'Sewn at the neck, hem or cuff. Label makers usually start at 100.' },
+  { id: 'hang', label: 'Hang tag', unit: 0.4, note: 'Also shows trademark use on the goods.' },
+  { id: 'insert', label: 'Thank-you card', unit: 0.3, note: 'Room for a story, a care note or a code for next time.' },
+  { id: 'mailer', label: 'Branded mailer', unit: 0.75, note: 'The first thing the customer sees.' }];
+const RUN: [string, number][] = [['S', 0.15], ['M', 0.28], ['L', 0.29], ['XL', 0.19], ['2XL', 0.09]];
+/** A starting split across sizes that always adds up to the quantity. */
+export function sizeRun(d: Pick<Design, 'family' | 'qty'>): [string, number][] | null {
+  if (FAMILIES[d.family].group === 'Accessories' || d.qty < 5) return null; const out = RUN.map(([n, k]) => [n, Math.floor(d.qty * k)] as [string, number]); let left = d.qty - out.reduce((t, x) => t + x[1], 0);
+  for (const i of [2, 1, 3, 0, 4]) if (left > 0) { out[i][1]++; left--; } return out;
+}
 export interface Cost { lines: [string, number][]; unit: number; cash: number }
 export function costOf(d: Design, r: Route, ctx: Ctx): Cost {
   const ls = shown(d), b = blankOf(d), q = Math.max(1, d.qty), lines: [string, number][] = [];
@@ -73,13 +92,15 @@ export function costOf(d: Design, r: Route, ctx: Ctx): Cost {
     const em = Object.entries(b?.extra || {}).filter(([k]) => k.startsWith('embroidery')).map(([, v]) => v);
     if (spots === 1 && em.length && ls[0].tech === 'embroidery') lines.push(['Embroidery', Math.min(...em)]);
   } else {
-    const g = d.blankCost ?? BLANK[d.family] * (r === 'factory' ? (q < 100 ? 2.1 : q < 300 ? 1.65 : q < 1000 ? 1.35 : 1.1) : 1);
-    lines.push([r === 'factory' ? 'Cut, sew and fabric' : 'Blank garment', g]);
+    const ps = d.pieces || [], cloth = BLANK[d.family] + ps.reduce((t, p) => t + BLANK[p.family] * (r === 'rework' ? 1 : 0.35), 0), g = d.blankCost ?? cloth * (r === 'factory' ? (q < 100 ? 2.1 : q < 300 ? 1.65 : q < 1000 ? 1.35 : 1.1) : 1);
+    lines.push([r === 'factory' ? 'Cut, sew and fabric' : r === 'rework' ? `${ps.length + 1} garments to cut up` : 'Blank garment', g]);
+    const sew = !ps.length ? 0 : r === 'rework' ? 24 + 12 * (ps.length - 1) : 3.5 * ps.length; if (sew) lines.push([r === 'rework' ? 'Unpicking and sewing by hand' : 'Extra seams', sew]);
     let u = 0, s = 0; for (const l of ls) { const c = decorate(l, d, ctx); u += c.unit; s += c.setup; }
     if (u) lines.push(['Decoration', u]); if (s) lines.push(['Setup, spread over the run', s / q]);
     if (r === 'factory') lines.push(['Samples and pattern, spread over the run', 900 / q]);
     lines.push(['Freight and handling', (g + u) * (r === 'factory' ? 0.2 : 0.08)]);
   }
+  const ex = EXTRAS.filter((x) => d.extras?.includes(x.id)); if (ex.length) lines.push(['Branded extras', ex.reduce((t, x) => t + x.unit, 0)]);
   const unit = lines.reduce((a, x) => a + x[1], 0); return { lines, unit, cash: r === 'pod' ? 0 : unit * q };
 }
 export const TIERS: Record<Brand['tier'], { label: string; margin: number }> = { value: { label: 'Value', margin: 0.5 }, core: { label: 'Core', margin: 0.6 }, premium: { label: 'Premium', margin: 0.68 }, luxury: { label: 'Luxury', margin: 0.76 } };
@@ -103,6 +124,15 @@ export function review(d: Design, ctx: Ctx): Check[] {
   if (new Set(ls.map((l) => l.tech)).size > 3) add('warn', 'More than three techniques on one garment. Each is a separate setup and a separate chance of rejects.');
   if (['jersey', 'mesh'].includes(d.fabric) && ls.some((l) => ['chenille', 'rhinestone'].includes(l.tech))) add('warn', 'Heavy trim on light fabric will sag. Move it to fleece or wool.');
   if (ls.some((l) => l.kind === 'text' && l.side === 'front' && inches(l, d) > 7)) add('tip', 'A big name across the chest reads as decoration to the US trademark office. Put the brand on the neck label and hang tag too.');
+  const all = [d, ...(d.pieces || [])], fabs = new Set(all.map((x) => x.fabric)), stretchy = ['jersey', 'rib', 'mesh', 'knit', 'fleece'];
+  if (d.pieces?.length) {
+    if (all.some((x) => stretchy.includes(x.fabric)) && all.some((x) => !stretchy.includes(x.fabric))) add('warn', 'This joins a stretchy fabric to one that does not stretch. The seam will pucker unless the maker eases it in or adds stretch tape.');
+    else if (fabs.has('fleece') && (fabs.has('jersey') || fabs.has('mesh'))) add('warn', 'Fleece is much heavier than the fabric beside it and will pull the seam down. Ask for a tape-reinforced seam, or a tee of 6.5 oz or more.');
+    add('tip', 'Prewash both garments before they are cut. Different fabrics shrink by different amounts.');
+    if (d.seam?.finish === 'raw') add('warn', 'Raw edges keep fraying in the wash. Ask for a stay stitch about a quarter inch in.');
+    if (ls.length) add('tip', 'Print or embroider after the seams are sewn if the art crosses a join, so it lines up.');
+    if (d.pieces.some((p) => p.kind === 'hood')) add('tip', 'Check the neck size on both garments. A hood sewn to a smaller neckline will gather.');
+  }
   if (!ls.length) add('tip', 'Blank for now. Add artwork to see checks for it.');
   return out;
 }

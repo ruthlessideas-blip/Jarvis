@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { FAMILIES } from '../lib/garments.ts';
 import { bestRoute, CATALOG, costOf, TIERS } from '../lib/craft.ts';
-import { saveFile, slug } from '../lib/export.ts';
+import { lineSheet, saveFile, shopifyCsv, slug } from '../lib/export.ts';
 import { addArt, art, backup, openDesign, remove, restore, save, switchBrand, uid, type State } from '../lib/store.ts';
 import type { Brand, Collab, Design, Family } from '../lib/types.ts';
 import { Confirm, Field, FONTS, Modal, money, Num, on, Range, Swatches } from './bits.tsx';
@@ -16,9 +16,17 @@ export function Products({ s, brand, go }: { s: State; brand: Brand; go: (p: str
   return <main className="page"><header className="head"><h1>{all ? 'All products' : `${brand.name} products`}</h1><button className="main" onClick={() => setPick(true)}>New product</button></header>
     <div className="row"><input id="find" type="search" placeholder="Search by name, garment or status" aria-label="Search products" value={q} onChange={(e) => setQ(e.target.value)} /><label className="check"><input id="allbrands" type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />Every brand</label></div>
     {!list.length && <p className="empty">{q ? 'Nothing matches that search.' : 'No products yet. Start one and it will show up here.'}</p>}
-    <div className="grid">{list.map((d) => { const b = s.brands.find((x) => x.id === d.brandId)!; if (!b) return null; const r = bestRoute(d), c = costOf(d, r, ctxFor(b)); return <article key={d.id}><button className="shot" style={{ background: b.colors[0] }} onClick={() => open(d.id)} aria-label={`Open ${d.name}`}>{d.thumb ? <img src={d.thumb} alt="" loading="lazy" /> : null}</button><h3>{d.name}</h3><p>{all ? `${b.name}. ` : ''}{FAMILIES[d.family].label}, {d.status}. {money(d.retail)}, costs about {money(c.unit)}.</p><div className="row"><button onClick={() => { const n: Design = { ...structuredClone(d), id: uid(), name: `${d.name} copy`, updated: Date.now() }; save('designs', n); }}>Duplicate</button><Confirm label="Delete" ask="Delete for good?" onYes={() => { remove('designs', d.id); if (s.designId === d.id) switchBrand(brand.id); }} /></div></article>; })}</div>
+    {!all && s.designs.some((d) => d.brandId === brand.id) && <Sell s={s} brand={brand} />}
+    <div className="grid">{list.map((d) => { const b = s.brands.find((x) => x.id === d.brandId)!; if (!b) return null; const r = bestRoute(d), c = costOf(d, r, ctxFor(b)); return <article key={d.id}><button className="shot" style={{ background: b.colors[0] }} onClick={() => open(d.id)} aria-label={`Open ${d.name}`}>{d.thumb ? <img src={d.thumb} alt="" loading="lazy" /> : null}{d.badge && <em>{d.badge}</em>}</button><h3>{d.name}</h3><p>{all ? `${b.name}. ` : ''}{[d, ...(d.pieces || [])].map((x) => FAMILIES[x.family].label).join(' + ')}, {d.status}. {money(d.retail)}, costs about {money(c.unit)}.</p><div className="row"><button onClick={() => { const n: Design = { ...structuredClone(d), id: uid(), name: `${d.name} copy`, updated: Date.now() }; save('designs', n); }}>Duplicate</button><Confirm label="Delete" ask="Delete for good?" onYes={() => { remove('designs', d.id); if (s.designId === d.id) switchBrand(brand.id); }} /></div></article>; })}</div>
     {pick && <Modal title="What are you making?" onClose={() => setPick(false)}>{[...new Set(Object.values(FAMILIES).map((f) => f.group))].map((g) => <div key={g}><h3>{g}</h3><div className="chips">{Object.entries(FAMILIES).filter(([, f]) => f.group === g).map(([k, f]) => <button key={k} onClick={() => create(k as Family)}>{f.label}</button>)}</div></div>)}</Modal>}
   </main>;
+}
+
+function Sell({ s, brand }: { s: State; brand: Brand }) {
+  const [say, setSay] = useState(''), [off, setOff] = useState(50), [min, setMin] = useState(6), ds = s.designs.filter((d) => d.brandId === brand.id).sort((a, b) => b.updated - a.updated);
+  const go = async (n: string, f: () => Promise<boolean>) => { try { setSay((await f()) ? `${n} ready.` : 'Cancelled.'); } catch (e) { setSay((e as Error).message); } };
+  return <details className="sell"><summary>Sell this line: wholesale sheet and store import</summary><div className="two"><Field label="Wholesale discount, %" hint="Shops usually expect about half of retail."><Num id="woff" min={0} value={off} onChange={(v) => setOff(Math.min(90, v))} /></Field><Field label="Minimum per style"><Num id="wmin" min={1} value={min} onChange={(v) => setMin(Math.round(v))} /></Field></div>
+    <div className="row"><button onClick={() => go('Line sheet', () => saveFile(`${slug(brand.name)}-line-sheet.html`, new Blob([lineSheet(ds, brand, { off: off / 100, min })], { type: 'text/html' })))}>Line sheet</button><button onClick={() => go('Store import', () => saveFile(`${slug(brand.name)}-shopify.csv`, new Blob([shopifyCsv(ds, brand, ctxFor(brand), bestRoute)], { type: 'text/csv' })))}>Shopify import file</button></div><small>Products arrive in Shopify as drafts, one variant per size, no pictures. Add the images there.</small>{say && <p className="note" role="status">{say}</p>}</details>;
 }
 
 export const newBrand = (): Brand => ({ id: uid(), name: 'New brand', tagline: '', story: '', colors: ['#c9ccd1', '#17171a', '#f4f1ea', '#d8432f', '#2f6db5'], font: 'Archivo', tier: 'core', created: Date.now() });

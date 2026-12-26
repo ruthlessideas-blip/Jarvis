@@ -21,10 +21,16 @@ export interface Layer {
   x: number; y: number; w: number; rot: number; hidden?: boolean;
 }
 export type Status = 'idea' | 'sample' | 'approved' | 'live';
+export type PieceKind = 'left' | 'right' | 'upper' | 'lower' | 'diagonal' | 'center' | 'panels' | 'sleeves' | 'sleeveL' | 'sleeveR' | 'hood' | 'under';
+export interface Colors { body: string; sleeve: string; trim: string }
+/** Another garment sewn onto the main one. */
+export interface Piece { id: string; family: Family; colors: Colors; fabric: Fabric; wash: Wash; kind: PieceKind; pos: number; angle: number }
+export type Finish = 'clean' | 'flatlock' | 'overlock' | 'raw' | 'tape';
 export interface Design {
   id: string; brandId: string; collabId?: string; name: string; family: Family; photoId?: string;
-  colors: { body: string; sleeve: string; trim: string }; fabric: Fabric; wash: Wash; blankId?: number;
-  layers: Layer[]; qty: number; retail: number; blankCost?: number; status: Status; thumb?: string; updated: number;
+  colors: Colors; fabric: Fabric; wash: Wash; blankId?: number;
+  layers: Layer[]; qty: number; retail: number; blankCost?: number; status: Status; thumb?: string; tv?: number; updated: number;
+  pieces?: Piece[]; seam?: { finish: Finish; thread: string }; model?: string; extras?: string[]; badge?: string;
 }
 export interface Collab {
   id: string; name: string; a: string; b: string; splitA: number; units: number;

@@ -44,6 +44,7 @@ export async function sampleData() {
     mk('s-d5', 's-b2', 'Fisherman beanie', 'beanie', ['#1d5c7a', '#1d5c7a', '#1d5c7a'], 'knit', [img('beanie', 'center', 's-wave', 'Wave badge', 'patch', { inks: 5, border: '#e4572e' })], 72, 34),
     mk('s-d6', 's-b3', 'Long road tee', 'tee', ['#17171a', '#17171a', '#17171a'], 'jersey', [img('tee', 'full', 's-field', 'Long road', 'halftone', { border: '#ffd23f', w: 285, y: 470 }), txt('tee', 'center', 'FIELD DEPT', 'Archivo', '#ffd23f', 'screen', { w: 285, y: 676, inks: 1 })], 100, 42, { wash: 'pigment', updated: t + 9 }),
     mk('s-d7', 's-b3', 'Dept tote', 'tote', ['#e9e6dd', '#e9e6dd', '#17171a'], 'twill', [img('tote', 'center', 's-arrow', 'Arrow', 'screen', { inks: 2, w: 330 })], 100, 24)];
+  designs.push(mk('s-d8', 's-b1', 'Two-hour delay', 'hoodie', ['#1f4a38', '#1f4a38', '#f4ead7'], 'fleece', [img('hoodie', 'leftChest', 's-cherry', 'Cherries', 'chenille', { w: 96, inks: 3 })], 24, 185, { updated: t + 8, badge: 'Limited run', seam: { finish: 'flatlock', thread: '#d42a3c' }, pieces: [{ id: 's-p1', family: 'tee', colors: { body: '#f3b6c1', sleeve: '#f3b6c1', trim: '#d42a3c' }, fabric: 'jersey', wash: 'none', kind: 'left', pos: 0, angle: 180 }] }));
   const collabs: Collab[] = [{ id: 's-c1', name: 'Homecoming at the beach', a: 's-b1', b: 's-b2', splitA: 50, units: 300, okA: true, okB: false, notes: 'Two pieces, one release. Both marks on every hang tag.', created: t }];
   designs[1].collabId = 's-c1';
   return { brands, designs, collabs, art };

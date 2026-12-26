@@ -1,0 +1,88 @@
+// Photographs of people, prepared by scripts/build-photos.py: the cloth is stored as light and shadow only,
+// so it can be dyed any color, printed on, or cut and joined to another garment. Credits: docs/photo-credits.md
+import { fitOf, shapeOf } from './garments.ts';
+import type { Design, Family, Layer, Side } from './types.ts';
+
+const files = import.meta.glob('../photos/*.{jpg,png}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const url = (n: string) => files[`../photos/${n}`];
+export interface Scene { id: string; w: number; h: number; cx: number; neck: number; ppi: number; sleeve?: [number, number, number]; set: string; at?: { g: [number, number]; p: [number, number]; rot: number } }
+const S = { w: 1300, h: 1138, cx: 650, neck: 138, ppi: 47, set: 'studio' };
+const SC: Record<string, Scene> = {
+  'tee-front': { ...S, id: 'tee-front', sleeve: [1015, 330, 10] }, 'tee-back': { ...S, id: 'tee-back', neck: 150, sleeve: [1015, 480, 10] },
+  'long-front': { ...S, id: 'long-front', sleeve: [1035, 560, 6] }, 'long-back': { ...S, id: 'long-back', neck: 150, sleeve: [1030, 600, 6] },
+  'hoodie-front': { ...S, id: 'hoodie-front', neck: 208, sleeve: [1035, 560, 6] }, 'zip-front': { ...S, id: 'zip-front', neck: 208, sleeve: [1035, 560, 6] },
+  'bomber-front': { ...S, id: 'bomber-front', sleeve: [1090, 520, 6] }, 'wind-front': { ...S, id: 'wind-front', set: 'wind', sleeve: [1070, 420, 6] },
+  'studio-tee': { id: 'studio-tee', w: 1100, h: 1103, cx: 545, neck: 192, ppi: 41, set: 'white', sleeve: [748, 262, 10] },
+  'street-hoodie': { id: 'street-hoodie', w: 1120, h: 1083, cx: 592, neck: 208, ppi: 41, set: 'street', sleeve: [880, 300, 24] },
+  'set-hoodie': { id: 'set-hoodie', w: 1000, h: 1460, cx: 512, neck: 505, ppi: 38, set: 'set', sleeve: [800, 470, 0] },
+};
+type Look = { set: string; label: string; front: string; back?: string; note?: string; backNote?: string };
+const hoodBack = 'The back photo is a crewneck, so your hood is not shown from behind.';
+export const LOOKS: Partial<Record<Family, Look[]>> = {
+  tee: [{ set: 'studio', label: 'Blue studio', front: 'tee-front', back: 'tee-back' }, { set: 'white', label: 'White studio', front: 'studio-tee' }],
+  jersey: [{ set: 'studio', label: 'Blue studio', front: 'tee-front', back: 'tee-back', note: 'Shown on a crew-neck cut. Your jersey has a V neck.' }],
+  longsleeve: [{ set: 'studio', label: 'Blue studio', front: 'long-front', back: 'long-back' }],
+  crewneck: [{ set: 'studio', label: 'Blue studio', front: 'long-front', back: 'long-back' }],
+  hoodie: [{ set: 'studio', label: 'Blue studio', front: 'hoodie-front', back: 'long-back', backNote: hoodBack }, { set: 'street', label: 'Daylight', front: 'street-hoodie' }, { set: 'set', label: 'Full set', front: 'set-hoodie' }],
+  ziphoodie: [{ set: 'studio', label: 'Blue studio', front: 'zip-front', back: 'long-back', backNote: hoodBack }],
+  jacket: [{ set: 'studio', label: 'Bomber', front: 'bomber-front' }, { set: 'wind', label: 'Windbreaker', front: 'wind-front' }],
+  varsity: [{ set: 'studio', label: 'Blue studio', front: 'bomber-front', note: 'Shown on a zip bomber. Your varsity jacket closes with snaps.' }],
+  pants: [{ set: 'set', label: 'Full set', front: 'set-hoodie' }],
+};
+export const looksFor = (d: Design): Look[] => { const l = LOOKS[d.family] || []; return d.pieces?.length ? (d.pieces.every((p) => LOOKS[p.family]?.[0].set === 'studio') ? l.filter((x) => x.set === 'studio') : []) : l; };
+export interface Shot { scene: Scene; pieces: Scene[]; note?: string }
+/** The photos needed to show this design on a person, or null when only the flat pattern can. */
+export function shotOf(d: Design, side: Side): Shot | null {
+  if (d.photoId || d.model === 'flat') return null;
+  const ls = looksFor(d), l = ls.find((x) => x.set === d.model) || ls[0]; if (!l) return null;
+  const id = side === 'front' ? l.front : l.back; if (!id) return null;
+  const pieces: Scene[] = []; for (const p of d.pieces || []) { const q = LOOKS[p.family]![0], n = side === 'front' ? q.front : q.back; if (!n) return null; pieces.push(SC[n]); }
+  return { scene: SC[id], pieces, note: side === 'front' ? l.note : l.backNote || l.note };
+}
+/** Why the pattern is showing instead of a person. */
+export function flatReason(d: Design, side: Side): string {
+  if (d.photoId || d.model === 'flat' || shotOf(d, side)) return '';
+  if (!looksFor(d).length) return d.pieces?.length && LOOKS[d.family] ? 'No matching photos for every piece in this mix, so this is the pattern view.' : 'No photo of a person in this garment yet, so this is the pattern view.';
+  return 'No back photo for this one yet, so this is the pattern view.';
+}
+
+/** Garment space to photo pixels, for one layer of artwork. */
+export interface Place { x: number; y: number; s: number; rot: number; gx: number; gy: number; kx?: number }
+export function placeOn(c: Scene, d: Design, side: Side, l?: Pick<Layer, 'zone' | 'x'>): Place {
+  const sh = shapeOf(d.family, side), s = c.ppi / sh.perInch;
+  if (d.family === 'pants') return { x: 800, y: 1160, s, rot: 0, gx: sh.spots.center.x, gy: sh.spots.center.y };
+  if (l?.zone === 'sleeves' && c.sleeve && sh.spots.sleeve) { const m = l.x < 500 ? -1 : 1, q = sh.spots.sleeve; return { x: c.cx + m * (c.sleeve[0] - c.cx), y: c.sleeve[1], s, rot: m * c.sleeve[2], gx: 500 + m * (q.x - 500), gy: q.y }; }
+  return { x: c.cx, y: c.neck, s, rot: 0, gx: 500, gy: fitOf(d.family, side).neck, kx: 0.8 }; // a body curves away, so side placements sit closer in than on a flat garment
+}
+
+// Shared cutting lines for the studio photos, which all have the same person in the same frame.
+type Pt = [number, number];
+const ARM: Record<Side, { L: Pt[]; R: Pt[] }> = {
+  front: { L: [[176, 60], [186, 150], [212, 215], [230, 290], [236, 380], [242, 490], [252, 628], [254, 1200]], R: [[1112, 60], [1092, 130], [1064, 205], [1050, 338], [1056, 458], [1064, 600], [1062, 1200]] },
+  back: { L: [[140, 180], [178, 300], [195, 449], [217, 546], [250, 700], [264, 830], [264, 1200]], R: [[1135, 180], [1110, 268], [1083, 385], [1070, 503], [1056, 610], [1030, 700], [1022, 800], [1022, 1200]] } };
+const HOOD: Pt[] = [[508, -200], [452, -162], [408, -118], [374, -62], [348, -21], [346, 10], [362, 55], [403, 111], [475, 162], [557, 191], [620, 205], [658, 208], [722, 200], [792, 176], [861, 126], [915, 55], [932, -2], [922, -52], [902, -115], [870, -180]];
+const poly = (...ps: Pt[][]) => { const o = new Path2D(); for (const p of ps) { p.forEach(([x, y], i) => (i ? o.lineTo(x, y) : o.moveTo(x, y))); o.closePath(); } return o; };
+const smooth = (p: Pt[]) => { let q = p; for (let i = 0; i < 2; i++) q = [q[0], ...q.slice(1).flatMap((b, j): Pt[] => { const a = q[j]; return [[a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]]; }), q.at(-1)!]; return q; };
+export const cuts = (side: Side) => {
+  const L = smooth(ARM[side].L), R = smooth(ARM[side].R), hem = side === 'front' ? [505, 542, 566, 500] : [668, 700, 690, 650];
+  return { L: poly([[-9, -200], [L[0][0] - 60, -200], ...L, [-9, 1200]]), R: poly([[1310, -200], [R[0][0] + 60, -200], ...R, [1310, 1200]]), torso: poly([[L[0][0] - 60, -200], ...L, ...[...R].reverse(), [R[0][0] + 60, -200]]), hood: side === 'front' ? poly(HOOD) : null,
+    underL: poly([[-9, hem[0]], [262, hem[1]], [262, 1200], [-9, 1200]]), underR: poly([[1050, hem[2]], [1310, hem[3]], [1310, 1200], [1050, 1200]]) };
+};
+export const toPath = (ps: Pt[][], m: Place) => poly(...ps.map((p) => p.map(([x, y]): Pt => [(x - m.gx) * m.s + m.x, (y - m.gy) * m.s + m.y])));
+
+// ---------- loading ----------
+export type ZoneKey = 'body' | 'sleeve' | 'trim' | 'bottoms';
+export interface Loaded { photo: HTMLImageElement; shade: HTMLImageElement; zones: Record<ZoneKey, HTMLCanvasElement> }
+const ready = new Map<string, Loaded>(), wait = new Map<string, Promise<void>>();
+const img = async (n: string) => { const i = new Image(); i.src = url(n); await i.decode(); return i; };
+let tell = () => {}; export const onPhoto = (f: () => void) => { tell = f; };
+async function load(id: string) {
+  const [photo, shade, mask] = await Promise.all([img(id + '.jpg'), img(id + '-shade.jpg'), img(id + '-mask.png')]);
+  const w = mask.naturalWidth, h = mask.naturalHeight, mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const c = mk(), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(mask, 0, 0); const d = g.getImageData(0, 0, w, h).data, zones = {} as Loaded['zones'];
+  for (const [k, v] of [['body', 0], ['sleeve', 85], ['trim', 170], ['bottoms', 255]] as [ZoneKey, number][]) { const z = mk(), zg = z.getContext('2d')!, o = zg.createImageData(w, h); for (let i = 0; i < d.length; i += 4) if (d[i + 1] && Math.abs(d[i + 2] - v) < 40) { o.data[i] = o.data[i + 1] = o.data[i + 2] = 255; o.data[i + 3] = d[i + 1]; } zg.putImageData(o, 0, 0); zones[k] = z; }
+  ready.set(id, { photo, shade, zones }); tell();
+}
+const need = (id: string) => { let p = wait.get(id); if (!p) { p = load(id); p.catch(() => wait.delete(id)); wait.set(id, p); } return p; };
+export function loaded(s: Scene): Loaded | undefined { const l = ready.get(s.id); if (!l) void need(s.id).catch(() => {}); return l; }
+export async function preload(d: Design) { for (const side of ['front', 'back'] as Side[]) { const s = shotOf(d, side); if (s) await Promise.all([s.scene, ...s.pieces].map((x) => need(x.id))); } }

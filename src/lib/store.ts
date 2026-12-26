@@ -82,6 +82,7 @@ export function edit(fn: (d: Design) => Design) { const d = state.designs.find((
 export const canUndo = () => past.length > 0, canRedo = () => future.length > 0;
 export function undo() { const p = past.pop(), d = state.designs.find((x) => x.id === state.designId); if (p && d) { future.push(d); stamp = 0; save('designs', p); } }
 export function redo() { const f = future.pop(), d = state.designs.find((x) => x.id === state.designId); if (f && d) { past.push(d); stamp = 0; save('designs', f); } }
+export const bump = () => set({ artTick: state.artTick + 1 });
 export const clearError = () => set({ error: '' });
 
 export async function boot() {
