@@ -1,5 +1,7 @@
-# Local test / build artifacts
-node_modules/
-package-lock.json
-*.log
 .DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+!.env.example
+node_modules/
