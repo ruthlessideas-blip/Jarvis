@@ -1,13 +1,13 @@
 // WebGL2 garment renderer. Artwork is composited in garment space, then bent over the same folds,
 // lit by the same light and textured by the same weave as the cloth, so it reads as part of the garment.
 import { FAMILIES, fitOf, H, W, placed, shapeOf, type Part, type Role, type Shape } from './garments.ts';
-import { cuts, loaded, placeOn, shotOf, toPath, type Place, type Scene, type Shot, type ZoneKey } from './people.ts';
+import { cuts, inNear, loaded, placeNear, placeOn, shotOf, toPath, type Place, type Scene, type Shot, type ZoneKey } from './people.ts';
 import { align, armsOf, facing, isOnePiece, joinsBelow, regionOf, seamLine, type Fit } from './stitch.ts';
 import { PAD, applyLook, blur, dropBackground, hex, lum, stylize } from './art.ts';
 import { ppi } from './blanks.ts';
 import { artOf, tagCanvas, tagKey } from './kit.ts';
 import { lockup, wearOff } from './type.ts';
-import type { Colors, Design, Fabric, Family, Layer, Piece, Side, Wash } from './types.ts';
+import type { Colors, Design, Fabric, Family, Layer, Piece, Side, Wash, View } from './types.ts';
 
 export interface Ctx { art: (id: string) => HTMLCanvasElement | undefined; brandName: string; ink: string; ink2: string }
 const cv = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -319,6 +319,16 @@ function personComp(d: Design, side: Side, shot: Shot, k: number): Comp | null {
     run(bg, () => { bg.clearRect(...box); if (pants) bg.drawImage(l.zones.bottoms, ...box); else { bg.drawImage(l.zones.body, ...box); if (trunk) bg.drawImage(l.zones.sleeve, ...box); } });
     run(ag, () => { ag.clearRect(...box); if (!pants && !trunk) ag.drawImage(l.zones.sleeve, ...box); });
   };
+  if (shot.near) { // one photo, with each part dyed as the garment it comes from
+    const l = all[0]!, { view, body: b, sleeve: a } = shot.near, cl = clothes(d), box = [0, 0, sc.w, sc.h] as const, arm = view === 'sleeveL' || view === 'sleeveR', from: [ZoneKey, number, string][] = [['body', b, cl[b].colors.body], ['sleeve', a, cl[a].colors.sleeve], ['trim', arm ? a : b, cl[arm ? a : b].colors.trim], ['bottoms', b, cl[b].colors.body]];
+    pg.drawImage(l.photo, ...box); sg.drawImage(l.shade, ...box); const lay = (z: ZoneKey, i: number, color: string) => { cg.drawImage(dye(l.zones[z], color), ...box); ig.drawImage(dye(l.zones[z], `rgb(${(i + 1) * 40},0,0)`), ...box); };
+    for (const [z, i, color] of from) lay(z, i, color);
+    // Joined garments meet along the same line as in the full view.
+    if (!arm) (d.pieces || []).forEach((p, n) => { const reg = regionOf(p, fitOf(d.family, side)); if (!reg.length) return; const c = toPath(reg.map((q) => q.map(([x, y]): [number, number] => [x, y < fitOf(d.family, side).neck ? y - 400 : y])), placeNear(shot, d)); for (const g of [cg, ig]) { g.save(); g.clip(c); g.clearRect(...box); } for (const [z, color] of [['body', p.colors.body], ['trim', p.colors.trim], ['bottoms', p.colors.body]] as [ZoneKey, string][]) lay(z, n + 1, color); cg.restore(); ig.restore(); });
+    bg.drawImage(l.zones.body, ...box); if (view === 'hem') bg.drawImage(l.zones.trim, ...box); ag.drawImage(l.zones.sleeve, ...box); if (arm) ag.drawImage(l.zones.trim, ...box); const [neck, ng] = mk(); ng.drawImage(l.zones.bottoms, ...box);
+    const fw = Math.round(w / 2), fh = Math.round(h / 2), half = cv(fw, fh), hg = g2(half); hg.imageSmoothingEnabled = false; hg.drawImage(ix, 0, 0, fw, fh);
+    const comp: Comp = { w, h, cloth, photo, shade: sh, fw, fh, neck, zones: { body, sleeves: arms, hood: body }, f: joins(idxOf(half), fw, fh, Math.max(2, Math.round((arm ? 9 : 16) * k)), cl, []) }; remember(comps, key, comp, 6); return comp;
+  }
   const ps = d.pieces || [], fit = fitOf(d.family, side), cut = cuts(side), at = placeOn(sc, d, side), faced = ps.map((p) => facing(p, side)), owned = faced.map((p) => (['hood', 'under'].includes(p.kind) ? { L: false, R: false } : armsOf(p, fit, side)));
   put(0, d, [], owned.some((o) => o.L || o.R));
   faced.forEach((p, n) => {
@@ -333,10 +343,10 @@ function personComp(d: Design, side: Side, shot: Shot, k: number): Comp | null {
 }
 export function photoFit(c: HTMLCanvasElement) { const k = Math.min((W * 0.94) / c.width, (H * 0.94) / c.height), w = c.width * k, h = c.height * k; return { x: (W - w) / 2, y: (H - h) / 2, w, h }; }
 
-export interface Frame { w: number; h: number; person: boolean; note?: string; place: (l?: Pick<Layer, 'zone' | 'x'>) => Place }
+export interface Frame { w: number; h: number; person: boolean; near?: boolean; note?: string; place: (l?: Pick<Layer, 'zone' | 'x'>) => Place }
 /** The size of the picture and where artwork lands in it. */
-export function frameOf(d: Design, side: Side): Frame {
-  const s = shotOf(d, side); if (s) return { w: s.scene.w, h: s.scene.h, person: true, note: s.note, place: (l) => placeOn(s.scene, d, side, l) };
+export function frameOf(d: Design, side: Side, view: View = side): Frame {
+  const s = shotOf(d, side, view); if (s?.near) { const p = placeNear(s, d); return { w: s.scene.w, h: s.scene.h, person: true, near: true, note: s.note, place: () => p }; } if (s) return { w: s.scene.w, h: s.scene.h, person: true, note: s.note, place: (l) => placeOn(s.scene, d, side, l) };
   const v = viewOf(d, side); return { w: W, h: H, person: false, place: () => ({ x: v.x, y: v.y, s: v.k, rot: 0, gx: 0, gy: 0 }) };
 }
 const FIN = ['clean', 'flatlock', 'overlock', 'raw', 'tape'];
@@ -347,17 +357,17 @@ function neckMask(comp: Comp, d: Design, side: Side, scale: number) {
   for (const p of shapeOf(d.family, side).panels) { if (p.zone === 'neck') { on = true; g.fill(p.path); } else if (on) { g.globalCompositeOperation = 'destination-out'; g.fill(p.path); g.globalCompositeOperation = 'source-over'; } } return (comp.neck = c);
 }
 /** Returns false when nothing could be drawn, including while a photo is still opening. */
-export function render(target: HTMLCanvasElement, d: Design, side: Side, ctx: Ctx, o: { scale?: number; fast?: boolean; bg?: string } = {}): boolean {
+export function render(target: HTMLCanvasElement, d: Design, side: Side, ctx: Ctx, o: { scale?: number; fast?: boolean; bg?: string; view?: View } = {}): boolean {
   if (!init() || !gl) return false;
-  const scale = o.scale ?? 1.4, photo = d.photoId && side === 'front' ? ctx.art(d.photoId) : undefined, shot: Shot | null = photo ? null : shotOf(d, side), sc: Scene | undefined = shot?.scene;
+  const scale = o.scale ?? 1.4, photo = d.photoId && side === 'front' ? ctx.art(d.photoId) : undefined, shot: Shot | null = photo ? null : shotOf(d, side, o.view), sc: Scene | undefined = shot?.scene;
   let comp: Comp | null, k = scale; // k: output pixels per frame unit
   if (sc) { k = Math.min(1.7, Math.max(0.35, scale / 1.4)); comp = personComp(d, side, shot!, k); if (!comp) return false; }
   else if (photo) { const w = Math.round(W * scale), h = Math.round(H * scale), cloth = cv(w, h), g = g2(cloth), f = photoFit(photo); g.drawImage(photo, f.x * scale, f.y * scale, f.w * scale, f.h * scale); comp = { w, h, cloth, fw: 2, fh: 2, f: joins(new Uint8Array(4), 2, 2, 1, [{ ...d, wash: 'none' }], []), height: heightOfPhoto(cloth) }; }
   else comp = flatComp(d, side, scale, ctx);
-  const { w, h } = comp, frame = photo ? null : frameOf(d, side), dec = cv(w, h), sur = cv(w, h), dg = g2(dec), sg = g2(sur); sg.fillStyle = 'rgb(128,0,255)'; sg.fillRect(0, 0, w, h);
+  const { w, h } = comp, frame = photo ? null : frameOf(d, side, o.view), dec = cv(w, h), sur = cv(w, h), dg = g2(dec), sg = g2(sur); sg.fillStyle = 'rgb(128,0,255)'; sg.fillRect(0, 0, w, h);
   const s = shapeOf(d.family, side), tmp = comp.zones || d.layers.some((l) => l.zone === 'neck') ? cv(w, h) : null, tg0 = tmp && g2(tmp);
   for (const l of d.layers) {
-    if (l.side !== side || l.hidden || (l.zone === 'neck' && (sc || photo))) continue;
+    if (l.side !== side || l.hidden || (shot?.near ? !inNear(shot.near.view, l) : l.zone === 'neck' && (sc || photo))) continue;
     const pl: Place = frame ? frame.place(l) : { x: 0, y: 0, s: 1, rot: 0, gx: 0, gy: 0 }, st = styleLayer(l, d, ctx, k * pl.s, !!o.fast); if (!st) continue;
     const z = (l.w * k * pl.s) / (st.w - PAD * 2);
     const place = (g: CanvasRenderingContext2D) => { g.scale(k, k); g.translate(pl.x, pl.y); g.rotate((pl.rot * Math.PI) / 180); g.scale(pl.s, pl.s); g.translate((l.x - pl.gx) * (pl.kx ?? 1), l.y - pl.gy); g.rotate((l.rot * Math.PI) / 180); g.scale(z / (k * pl.s), z / (k * pl.s)); g.imageSmoothingQuality = 'high'; };

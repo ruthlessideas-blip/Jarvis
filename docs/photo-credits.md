@@ -14,7 +14,13 @@ All photographs come from [Burst by Shopify](https://burst.shopify.com) under it
 | street-hoodie | man-in-tan-hoodie-looks-up-at-camera |
 | set-hoodie | matching-hoodie-and-sweatpants |
 | studio-tee | torso-of-a-person-standing-in-white-shirt-and-blue-jeans |
+| near-tee-sleeve | bright-red-t-shirt-shoulder |
+| near-long-sleeve | mens-tunic-in-grey |
+| near-hood-sleeve | man-on-stool-in-hoodie-and-sweatpants |
+| near-jacket-sleeve | black-jacket-for-men |
+| near-neck | blue-t-shirt, with the opening stretched slightly |
+| near-hem, near-hem-long, near-hem-rib | white-t-shirt-detail, with its patch removed. The rib band is drawn |
 
 **Edits.** Cropped so faces are mostly out of frame, studio backdrops and exposure matched, garment color removed. Only the clothing is recolored, printed on or joined. The people shown did not endorse any brand, so do not imply that they did.
 
-**Rebuild.** Download each photo at 2700 px wide from `https://burst.shopifycdn.com/photos/<name>.jpg?width=2700`, get `u2net_cloth_seg.onnx` from the rembg releases, then run `python scripts/build-photos.py <photos> <model> src/photos`.
+**Rebuild.** Download each photo at 2700 px wide from `https://burst.shopifycdn.com/photos/<name>.jpg?width=2700`, get `u2net_cloth_seg.onnx` from the rembg releases, then run `python scripts/build-photos.py <photos> <model> src/photos`. The close-ups need 5000 px copies and `scripts/build-closeups.py`, with the same arguments.

@@ -3,19 +3,20 @@ import { cropOf, gap, gapText, ppi, printArea, sideOf, spotsIn, lean } from '../
 import { shapeOf, SPOT_LABELS } from '../lib/garments.ts';
 import { aspectOf, frameOf, glError, render, viewOf, type Ctx } from '../lib/render.ts';
 import { edit, gesture } from '../lib/store.ts';
+import { inNear, nearShot } from '../lib/people.ts';
 import type { Design, Layer, TagAt, View } from '../lib/types.ts';
 
 const snap = (r: number) => { r = ((((r + 180) % 360) + 360) % 360) - 180; for (const s of [0, 90, -90, 180, -180]) if (Math.abs(r - s) < 4) return s === -180 ? 180 : s; return r; };
 const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
 /** `view` may be a close-up of a sleeve, the neck or the hem: the same garment, moved nearer. */
 export function Stage({ d: d0, view, ctx, sel, onSel, onAdd, onTag, area, alert }: { d: Design; view: View; ctx: Ctx; sel: string; onSel: (id: string) => void; onAdd?: (spot: string) => void; onTag?: (at: TagAt) => void; area?: boolean; alert?: string }) {
-  const side = sideOf(view), crop = cropOf(d0, view), d = crop ? { ...d0, model: 'flat' } : d0, [lines, setLines] = useState<{ x?: number; y?: number }>({});
+  const side = sideOf(view), real = !!nearShot(d0, view), crop = real ? null : cropOf(d0, view), d = crop ? { ...d0, model: 'flat' } : d0, [lines, setLines] = useState<{ x?: number; y?: number }>({});
   const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), drag = useRef(false), [bad, setBad] = useState(''), [wait, setWait] = useState(false), [act, setAct] = useState(false), settle = useRef(0), now = useRef(d), fingers = useRef(new Map<number, number[]>()), pinch = useRef(false); now.current = d;
-  const draw = (fast: boolean) => { try { if (!cv.current) return; const ok = render(cv.current, d, side, ctx, { scale: crop ? (touch ? 1.9 : 2.4) : 1.4, fast }); if (!ok && glError) setBad(glError); setWait(!ok); } catch (e) { setBad((e as Error).message); } };
+  const draw = (fast: boolean) => { try { if (!cv.current) return; const ok = render(cv.current, d, side, ctx, { scale: crop ? (touch ? 1.9 : 2.4) : 1.4, fast, view: real ? view : side }); if (!ok && glError) setBad(glError); setWait(!ok); } catch (e) { setBad((e as Error).message); } };
   useLayoutEffect(() => { const f = requestAnimationFrame(() => draw(true)); clearTimeout(settle.current); if (!drag.current) settle.current = window.setTimeout(() => draw(false), 60); return () => cancelAnimationFrame(f); });
   useEffect(() => () => gesture(false), []);
   useEffect(() => { const r = () => draw(false); document.fonts?.addEventListener('loadingdone', r); return () => document.fonts?.removeEventListener('loadingdone', r); });
-  const f = frameOf(d, side), W = f.w, H = f.h, seen = (q: Layer) => q.side === side && !q.hidden && !(q.zone === 'neck' && (f.person || (d.photoId && side === 'front')));
+  const f = frameOf(d, side, real ? view : side), W = f.w, H = f.h, seen = (q: Layer) => q.side === side && !q.hidden && (f.near ? inNear(view, q) : !(q.zone === 'neck' && (f.person || (d.photoId && side === 'front'))));
   const l = d.layers.find((x) => x.id === sel && seen(x)), pi = ppi(d, side);
   // A close-up is the whole picture made larger and slid so the part in question fills the frame.
   const vw = viewOf(d, side), cr = crop && [crop[0] * vw.k + vw.x, crop[1] * vw.k + vw.y, crop[2] * vw.k, crop[3] * vw.k], zoom = cr ? Math.min(W / cr[2], H / cr[3]) : 1, slide = cr ? { width: `${zoom * 100}%`, height: `${zoom * 100}%`, left: `${50 - ((cr[0] + cr[2] / 2) / W) * zoom * 100}%`, top: `${50 - ((cr[1] + cr[3] / 2) / H) * zoom * 100}%` } : undefined;
@@ -56,7 +57,7 @@ export function Stage({ d: d0, view, ctx, sel, onSel, onAdd, onTag, area, alert 
     low = !!o && (o.y - (o.w * aspectOf(l, ctx)) / 2) * px < 44, g = l && gap(l, d, aspectOf(l, ctx)), half = l ? (Math.abs(l.w * Math.sin((l.rot * Math.PI) / 180)) + Math.abs(l.w * aspectOf(l, ctx) * Math.cos((l.rot * Math.PI) / 180))) / 2 : 0,
     // The line from the seam to the art that the measurement describes.
     rule = l && g && !Number.isNaN(g.y) && Math.abs(g.inches) > 0.15 ? [g.y, g.y < l.y ? l.y - half : l.y + half].sort((a, b) => a - b) : null, bar = rule && l && { at: onto({ ...l, y: (rule[0] + rule[1]) / 2, w: 0, rot: 0 }), h: (rule[1] - rule[0]) * f.place(l).s },
-    zn = (area || (act && l?.zone === 'body' && !l.tag)) && !(d.photoId && side === 'front') ? printArea(d, side) : null, zb = zn && { at: onto({ x: zn.x + zn.w / 2, y: zn.y + zn.h / 2, w: zn.w, rot: 0, zone: 'body', side } as Layer), h: zn.h * f.place({ zone: 'body', x: 500 }).s },
+    zn = !f.near && (area || (act && l?.zone === 'body' && !l.tag)) && !(d.photoId && side === 'front') ? printArea(d, side) : null, zb = zn && { at: onto({ x: zn.x + zn.w / 2, y: zn.y + zn.h / 2, w: zn.w, rot: 0, zone: 'body', side } as Layer), h: zn.h * f.place({ zone: 'body', x: 500 }).s },
     line = (x?: number, y?: number) => { const q = onto({ ...(l as Layer), x: x ?? 500, y: y ?? 500, w: 0, rot: 0 }); return x != null ? { left: `${(q.x / W) * 100}%` } : { top: `${(q.y / H) * 100}%` }; },
     at = view === 'neck' || view === 'hem' ? view : null, tp = at && onTag && !d.layers.some((q) => q.tag?.at === at) && shapeOf(d.family, side).tags[at], tq = tp && onto({ x: tp.x, y: tp.y, w: 0, rot: 0, zone: tp.zone, side } as Layer);
   return (
