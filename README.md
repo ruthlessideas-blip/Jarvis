@@ -14,8 +14,8 @@ A clothing brand studio. Run as many brands as you like, switch between them, de
 - **Any garment.** Use a drawn garment, one of 411 real blanks with live-catalog colors and prices, or a photo of your own garment.
 - **Make it.** Compares print on demand, a local decorator and cut and sew. Shows cost, margin and problems to fix before you order.
 - **Collabs.** Two brands, shared products, sign-off and profit split.
-- **Print on demand mode.** Describe an idea and Claude draws it, or add a picture. Then pick a real stock garment, pick a print site, and save the art at that site's size with photos and listing words. The site link comes back to Products. Tool lists open at the end or on request.
-- **On people.** Tees, jerseys, long sleeves, crewnecks, hoodies, zip hoodies, jackets, varsity jackets, tanks, dresses, skirts, shorts, caps, beanies and sweatpants are shown on real people. Backpacks and socks are real photos too. The cloth is stored as light and shadow, so any color, fabric or artwork takes on the real folds. Other garments use the pattern view, or your own photo.
+- **Print on demand mode.** Describe an idea and it gets drawn (by Claude in the Claude version, by Cloudflare's AI on the private server, 25 a day), or add a picture. Then pick a real stock garment, pick a print site, and save the art at that site's size with photos and listing words. The site link comes back to Products. Tool lists open at the end or on request.
+- **On people.** Tees, short tees, polos, jerseys, long sleeves, crewnecks, hoodies, zip hoodies, jackets, varsity jackets, tanks, dresses, skirts, shorts, leggings, caps, beanies and sweatpants are shown on real people. Backpacks and socks are real photos too, and the tote is built from real cloth. The cloth is stored as light and shadow, so any color, fabric or artwork takes on the real folds. Other garments use the pattern view, or your own photo.
 - **Stitch.** Sew up to four more garments onto any garment: halves, diagonals, panels, sleeves, hoods, layers, or a bottom under a top. Five seam finishes. Works on people for the studio-photo garments and on the pattern for everything.
 - **Selling.** Social images in four sizes, wholesale line sheet, Shopify import file, pre-order break-even, size split and branded extras.
 - **Makers.** Who is best at what in printing, blanks, factories, mockups and selling.
@@ -81,7 +81,6 @@ Below 600 px the menu sits at the bottom and the garment stays in view above the
 - Paying for a sample inside the app. The draft is paid for on Printful, so no card details pass through here.
 - Exact print areas for every blank. Printful only gives those to connected accounts, so the studio shows the usual 12 × 16 in area.
 - Creating listings in a Shopify store.
-- Drawing from words on the private server. It works in the Claude version.
 
-- Front photos of polos, cropped tees, cropped tops, leggings, bucket hats and totes, and back photos of hoods, jacket collars, bottoms, dresses, tanks and hats.
+- Front photos of cropped tops and bucket hats, and back photos of jacket and polo collars, bottoms, dresses, tanks, hats and backpacks.
 - Costs outside the Printful catalog are planning estimates, not quotes.

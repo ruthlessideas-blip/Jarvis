@@ -18,22 +18,28 @@ const SC: Record<string, Scene> = {
   'tank-front': { ...S, id: 'tank-front', cx: 635, neck: 150, ppi: 49, set: 'gym' }, 'dress-front': { ...S, id: 'dress-front', ppi: 20, set: 'garden', at: [660, 420, 0], noArms: true },
   'skirt-front': { ...S, id: 'skirt-front', ppi: 34, set: 'plain', at: [545, 640, 0] }, 'shorts-front': { ...S, id: 'shorts-front', ppi: 41, set: 'plain', at: [880, 560, -4], top: 420 },
   'cap-front': { ...S, id: 'cap-front', ppi: 118, set: 'plain', at: [632, 625, 0] }, 'bag-front': { ...S, id: 'bag-front', ppi: 70, set: 'plain', at: [650, 390, 0] }, 'socks-front': { ...S, id: 'socks-front', ppi: 92, set: 'plain', at: [925, 560, 0] },
+  'polo-front': { ...S, id: 'polo-front', sleeve: [1125, 430, 10], other: [162, 430, -10] }, 'hood-back': { ...S, id: 'hood-back', neck: 150, sleeve: [1118, 600, 6], other: [150, 600, -6], top: 470 },
+  'jersey-front': { ...S, id: 'jersey-front', cx: 626, neck: 294, ppi: 35, set: 'vneck', sleeve: [1049, 394, 12], other: [218, 394, -12] }, 'croptee-front': { ...S, id: 'croptee-front', cx: 659, neck: 180, ppi: 38, set: 'plain', sleeve: [1026, 333, 8], other: [298, 333, -8] },
+  'leggings-front': { ...S, id: 'leggings-front', ppi: 31, set: 'plain', at: [690, 590, 0] }, 'tote-front': { ...S, id: 'tote-front', ppi: 52, set: 'plain', at: [650, 720, 0] },
   'beanie-front': { ...S, id: 'near-beanie', ppi: 148, set: 'plain', at: [590, 830, 0] },
   'set-hoodie': { id: 'set-hoodie', w: 1000, h: 1460, cx: 512, neck: 505, ppi: 38, set: 'set', sleeve: [800, 470, 0], top: 1020 },
 };
 type Look = { set: string; label: string; front: string; back?: string; note?: string; backNote?: string };
-const hoodBack = 'The back photo is a crewneck, so your hood is not shown from behind.';
 const jacketBack = 'The back photo is a crewneck, so your collar is not shown.';
 export const LOOKS: Partial<Record<Family, Look[]>> = {
   tee: [{ set: 'studio', label: 'Blue studio', front: 'tee-front', back: 'tee-back' }, { set: 'white', label: 'White studio', front: 'studio-tee' }],
-  jersey: [{ set: 'studio', label: 'Blue studio', front: 'tee-front', back: 'tee-back', note: 'Shown on a crew-neck cut. Your jersey has a V neck.' }],
+  jersey: [{ set: 'vneck', label: 'V neck', front: 'jersey-front', back: 'tee-back' }, { set: 'studio', label: 'Blue studio', front: 'tee-front', back: 'tee-back', note: 'Shown on a crew-neck cut. Your jersey has a V neck.', backNote: '' }],
+  polo: [{ set: 'studio', label: 'Blue studio', front: 'polo-front', back: 'tee-back', note: 'Art in the center crosses the buttons. Left chest is the usual spot on a polo.', backNote: 'The back photo is a T-shirt, so your collar is not shown.' }],
+  croptee: [{ set: 'plain', label: 'On a person', front: 'croptee-front', back: 'tee-back', note: 'Shown on a tee that ends at the waist. Yours is cut shorter.', backNote: 'Shown on a full-length tee. Yours is cut shorter.' }],
   longsleeve: [{ set: 'studio', label: 'Blue studio', front: 'long-front', back: 'long-back' }],
   crewneck: [{ set: 'studio', label: 'Blue studio', front: 'long-front', back: 'long-back' }],
-  hoodie: [{ set: 'studio', label: 'Blue studio', front: 'hoodie-front', back: 'long-back', backNote: hoodBack }, { set: 'street', label: 'Daylight', front: 'street-hoodie' }, { set: 'set', label: 'Full set', front: 'set-hoodie' }],
-  ziphoodie: [{ set: 'studio', label: 'Blue studio', front: 'zip-front', back: 'long-back', backNote: hoodBack }],
+  hoodie: [{ set: 'studio', label: 'Blue studio', front: 'hoodie-front', back: 'hood-back', backNote: 'Your hood hangs over the top of the back, so keep art below it.' }, { set: 'street', label: 'Daylight', front: 'street-hoodie' }, { set: 'set', label: 'Full set', front: 'set-hoodie' }],
+  ziphoodie: [{ set: 'studio', label: 'Blue studio', front: 'zip-front', back: 'hood-back', backNote: 'Your hood hangs over the top of the back, so keep art below it.' }],
   jacket: [{ set: 'studio', label: 'Bomber', front: 'bomber-front', back: 'long-back', backNote: jacketBack }, { set: 'wind', label: 'Windbreaker', front: 'wind-front' }],
   varsity: [{ set: 'studio', label: 'Blue studio', front: 'bomber-front', back: 'long-back', backNote: jacketBack, note: 'Shown on a zip bomber. Your varsity jacket closes with snaps.' }],
   pants: [{ set: 'set', label: 'Full set', front: 'set-hoodie', note: 'The hoodie covers the hips here. For art on the hip, use Pattern.' }],
+  leggings: [{ set: 'plain', label: 'On a person', front: 'leggings-front' }],
+  tote: [{ set: 'plain', label: 'Photo', front: 'tote-front', back: 'tote-front' }],
   tank: [{ set: 'gym', label: 'On a person', front: 'tank-front' }],
   dress: [{ set: 'garden', label: 'On a person', front: 'dress-front', note: 'Shown on a long dress with straps. For sleeves, use Pattern.' }],
   skirt: [{ set: 'plain', label: 'On a person', front: 'skirt-front', note: 'Shown on a pleated skirt.' }],
@@ -43,7 +49,7 @@ export const LOOKS: Partial<Record<Family, Look[]>> = {
   bag: [{ set: 'plain', label: 'Photo', front: 'bag-front' }],
   socks: [{ set: 'plain', label: 'Photo', front: 'socks-front', back: 'socks-front', note: 'Shown on ankle socks.' }],
 };
-export const looksFor = (d: Design): Look[] => { const l = LOOKS[d.family] || []; return d.pieces?.length ? (d.pieces.every((p) => LOOKS[p.family]?.[0].set === 'studio') ? l.filter((x) => x.set === 'studio') : []) : l; };
+export const looksFor = (d: Design): Look[] => { const l = LOOKS[d.family] || []; return d.pieces?.length ? (d.pieces.every((p) => LOOKS[p.family]?.some((x) => x.set === 'studio')) ? l.filter((x) => x.set === 'studio') : []) : l; };
 export interface Shot { scene: Scene; pieces: Scene[]; note?: string; /** Set on close-ups, with the garment (0 is the main one) that the body and sleeve cloth come from. */ near?: { view: View; body: number; sleeve: number } }
 
 // ---------- close-ups ----------
@@ -83,8 +89,8 @@ export function shotOf(d: Design, side: Side, view: View = side): Shot | null {
   if (d.photoId || d.model === 'flat') return null;
   const ls = looksFor(d), l = ls.find((x) => x.set === d.model) || ls[0]; if (!l) return null;
   const id = side === 'front' ? l.front : l.back; if (!id) return null;
-  const pieces: Scene[] = []; for (const p of d.pieces || []) { const q = LOOKS[p.family]![0], n = side === 'front' ? q.front : q.back; if (!n) return null; pieces.push(SC[n]); }
-  return { scene: SC[id], pieces, note: side === 'front' ? l.note : l.backNote || l.note };
+  const pieces: Scene[] = []; for (const p of d.pieces || []) { const q = LOOKS[p.family]!.find((x) => x.set === 'studio')!, n = side === 'front' ? q.front : q.back; if (!n) return null; pieces.push(SC[n]); }
+  return { scene: SC[id], pieces, note: side === 'front' ? l.note : l.backNote ?? l.note };
 }
 /** Why the pattern is showing instead of a person. */
 export function flatReason(d: Design, side: Side): string {
@@ -109,11 +115,12 @@ const ARM: Record<Side, { L: Pt[]; R: Pt[] }> = {
   front: { L: [[176, 60], [186, 150], [212, 215], [230, 290], [236, 380], [242, 490], [252, 628], [254, 1200]], R: [[1112, 60], [1092, 130], [1064, 205], [1050, 338], [1056, 458], [1064, 600], [1062, 1200]] },
   back: { L: [[140, 180], [178, 300], [195, 449], [217, 546], [250, 700], [264, 830], [264, 1200]], R: [[1135, 180], [1110, 268], [1083, 385], [1070, 503], [1056, 610], [1030, 700], [1022, 800], [1022, 1200]] } };
 const HOOD: Pt[] = [[508, -200], [452, -162], [408, -118], [374, -62], [348, -21], [346, 10], [362, 55], [403, 111], [475, 162], [557, 191], [620, 205], [658, 208], [722, 200], [792, 176], [861, 126], [915, 55], [932, -2], [922, -52], [902, -115], [870, -180]];
+const HOOD_BACK: Pt[] = [[500, 32], [527, 20], [572, 44], [600, 92], [740, 86], [746, 56], [772, 8], [796, -6], [850, 8], [904, 52], [912, 142], [888, 256], [820, 368], [744, 454], [698, 494], [662, 462], [586, 386], [508, 302], [464, 226], [440, 142], [444, 82]];
 const poly = (...ps: Pt[][]) => { const o = new Path2D(); for (const p of ps) { p.forEach(([x, y], i) => (i ? o.lineTo(x, y) : o.moveTo(x, y))); o.closePath(); } return o; };
 const smooth = (p: Pt[]) => { let q = p; for (let i = 0; i < 2; i++) q = [q[0], ...q.slice(1).flatMap((b, j): Pt[] => { const a = q[j]; return [[a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]]; }), q.at(-1)!]; return q; };
 export const cuts = (side: Side) => {
   const L = smooth(ARM[side].L), R = smooth(ARM[side].R), hem = side === 'front' ? [505, 542, 566, 500] : [668, 700, 690, 650];
-  return { L: poly([[-9, -200], [L[0][0] - 60, -200], ...L, [-9, 1200]]), R: poly([[1310, -200], [R[0][0] + 60, -200], ...R, [1310, 1200]]), torso: poly([[L[0][0] - 60, -200], ...L, ...[...R].reverse(), [R[0][0] + 60, -200]]), hood: side === 'front' ? poly(HOOD) : null,
+  return { L: poly([[-9, -200], [L[0][0] - 60, -200], ...L, [-9, 1200]]), R: poly([[1310, -200], [R[0][0] + 60, -200], ...R, [1310, 1200]]), torso: poly([[L[0][0] - 60, -200], ...L, ...[...R].reverse(), [R[0][0] + 60, -200]]), hood: poly(side === 'front' ? HOOD : HOOD_BACK),
     underL: poly([[-9, hem[0]], [262, hem[1]], [262, 1200], [-9, 1200]]), underR: poly([[1050, hem[2]], [1310, hem[3]], [1310, 1200], [1050, 1200]]) };
 };
 export const toPath = (ps: Pt[][], m: Place) => poly(...ps.map((p) => p.map(([x, y]): Pt => [(x - m.gx) * m.s + m.x, (y - m.gy) * m.s + m.y])));

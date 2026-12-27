@@ -41,6 +41,11 @@ function App() {
     {page === 'people' ? <People s={s} /> : !brand || page === 'brands' ? <Brands s={s} brand={brand} /> : page === 'print' ? <Pod key={brand.id} s={s} brand={brand} d={d} go={go} /> : page === 'products' || (page === 'studio' && !d) ? <Products key={brand.id} s={s} brand={brand} go={go} /> : page === 'collabs' ? <Collabs s={s} brand={brand} go={go} /> : page === 'blanks' ? <Blanks brand={brand} go={go} /> : page === 'makers' ? <Makers /> : <Studio key={d!.id} s={s} d={d!} brand={brand} brands={kits} />}
   </>;
 }
+// On phones the page rearranges while you type. Holding focus until a tap has landed keeps the button from moving out from under the finger.
+addEventListener('mousedown', (e) => {
+  const a = document.activeElement as HTMLElement | null, b = (e.target as Element).closest?.('button,summary'); if (!b || b.contains(a) || !a?.matches('textarea,input:not([type=range],[type=checkbox],[type=color],[type=file])') || !matchMedia('(max-width:820px)').matches) return;
+  e.preventDefault(); addEventListener('click', () => setTimeout(() => { if (document.activeElement === a) a.blur(); }), { once: true });
+});
 createRoot(document.getElementById('root')!).render(<App />);
 onPhoto(bump);
 void boot();

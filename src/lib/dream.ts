@@ -1,4 +1,5 @@
-// Turns a described idea into artwork by asking Claude for a vector drawing.
+// Turns a described idea into artwork: a vector drawing by Claude, or a picture from the private server.
+import { api } from './server.ts';
 export type Ask = (input: string, opts?: Record<string, unknown>) => Promise<{ text: string; truncated: boolean }>;
 export const getAsk = async (): Promise<Ask | null> => { const use = (window as any).claude?.use; if (!use) return null; try { return (await use('sample')) || null; } catch { return null; } };
 export const STYLES: [string, string][] = [['Bold sticker', 'thick outlines, flat color, a chunky sticker feel'], ['Vintage tee', 'a 1970s souvenir shirt, warm faded colors, simple shading in flat shapes'], ['Line art', 'one-color line drawing with confident, varied line weight'], ['Tattoo flash', 'traditional tattoo flash, bold black outlines, limited red, green and gold'], ['Retro cartoon', '1930s rubber hose cartoon character design'], ['Geometric', 'built from clean circles, arcs and straight cuts, few colors'], ['Streetwear', 'high-contrast graphic, dramatic crop, two or three colors']];
@@ -34,4 +35,11 @@ export async function draw(ask: Ask, prompt: string, signal: AbortSignal, onCoun
   const r = await ask(prompt, { signal, modelTier: 'complex', cache: false, onText: ({ text }: { text: string }) => onCount((text.match(/<(path|circle|ellipse|rect|poly|line )/g) || []).length) });
   if (r.truncated) throw new Error('The drawing was too detailed to finish. Ask for something simpler.'); return new Blob([cleanSvg(r.text)], { type: 'image/svg+xml' });
 }
+/** The same idea drawn by the private server, as a picture on plain white. `before` is a picture to change. */
+export async function drawOnServer(o: { idea: string; style: string; colors: string[]; before?: string }, signal: AbortSignal): Promise<Blob> {
+  const { image } = await Promise.race([api<{ image: string }>('POST', 'draw', o), new Promise<never>((_, no) => signal.addEventListener('abort', () => no(new DOMException('', 'AbortError'))))]);
+  const t = image.startsWith('iVBOR') ? 'png' : image.startsWith('UklGR') ? 'webp' : 'jpeg'; return new Blob([Uint8Array.from(atob(image), (c) => c.charCodeAt(0))], { type: 'image/' + t });
+}
+/** A small copy on white, for asking for a change. */
+export function smallCopy(src: HTMLCanvasElement): string { const c = document.createElement('canvas'), k = 440 / Math.max(src.width, src.height), g = (c.width = c.height = 504, c.getContext('2d')!); g.fillStyle = '#fff'; g.fillRect(0, 0, 504, 504); g.imageSmoothingQuality = 'high'; g.drawImage(src, 252 - (src.width * k) / 2, 252 - (src.height * k) / 2, src.width * k, src.height * k); return c.toDataURL('image/png'); }
 export const whyNot = (e: unknown) => { const x = e as { code?: string; message?: string; name?: string }; if (x?.name === 'AbortError' || /abort|cancel/i.test(x?.code || '')) return 'Stopped.'; if (x?.code === 'not_granted') return 'Drawing needs your OK to use Claude. Reload and allow it, or add a picture instead.'; if (x?.code === 'rate_limited') return 'Claude is at its limit for now. Wait a few minutes, or add a picture instead.'; return x?.message || 'The drawing did not work. Try again.'; };

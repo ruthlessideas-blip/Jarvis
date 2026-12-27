@@ -1,6 +1,7 @@
 {
   // Live copy: the "fit-link-builder" Worker. MASTER is a secret; SETUP_HASH and UPLOAD_HASH are set at deploy.
   "name": "fit-link-builder", "main": "worker.js", "compatibility_date": "2026-12-01", "keep_vars": true,
+  "ai": { "binding": "AI" },
   "d1_databases": [{ "binding": "DB", "database_name": "fit-link-builder", "database_id": "set-at-deploy" }],
   "kv_namespaces": [{ "binding": "KV", "id": "set-at-deploy" }]
 }

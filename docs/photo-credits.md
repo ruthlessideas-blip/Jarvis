@@ -29,6 +29,12 @@ Unless the table says otherwise, photographs come from [Burst by Shopify](https:
 | near-tote | Built from two photos: cloth from white-dress-and-tattoo, wall and table from backpack-in-black. The shape and stitching are drawn |
 | near-band | white-t-shirt-detail. The rib band and backdrop are drawn |
 | near-cap (tan-cap) | [Nappy](https://nappy.co) photo z8ZXufcbGuwvVoMNyAqnG, free for commercial and personal use. Two sewn badges removed |
+| polo-front | simple-beige-mens-shirt with the collar from person-holds-up-an-orange-dress-shirt. The button placket is drawn |
+| hood-back | dark-grey-mens-shirt-back with the hood from kids-hoodie-back, shown on a mannequin, with its print removed |
+| jersey-front | white-tshirt-template |
+| croptee-front | a-person-in-a-plain-black-t-shirt-on-white-background |
+| leggings-front | ladies-leggings-legs, with the top above them turned grey |
+| tote-front | Built like near-tote, from the same two photos |
 | tank-front | fitness-workout |
 | cap-front | young-man-adjusts-his-baseball-cap, with the team logo removed |
 | bag-front | backpack-in-black |

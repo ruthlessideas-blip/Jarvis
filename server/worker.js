@@ -1,6 +1,6 @@
 // Private server for Fit Link Builder. The owner signs in with a password; people they add get in by link only.
 // Every link opens the workspace on one device, once. Saves work and sends products to Printful.
-// It can make an unpaid draft order for one sample. It never confirms or pays for an order. Bindings: DB (D1), KV, MASTER (secret), SETUP_HASH and UPLOAD_HASH (sha-256 hex of one-time codes).
+// It can make an unpaid draft order for one sample. It never confirms or pays for an order. Bindings: DB (D1), KV, AI (Workers AI, for drawing), MASTER (secret), SETUP_HASH and UPLOAD_HASH (sha-256 hex of one-time codes).
 const enc = new TextEncoder(), DAY = 86400, KINDS = ['brands', 'designs', 'collabs'];
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s) => Uint8Array.from(s.match(/../g) || [], (x) => parseInt(x, 16));
@@ -71,6 +71,23 @@ async function sample(env, b) {
 }
 const status = async (env) => { const stores = JSON.parse((await meta(env, 'stores')) || '[]'); return { connected: !!(await meta(env, 'pf')), stores, store: await meta(env, 'store') }; };
 
+// ---------- drawing from words ----------
+const DRAWS = 25, MODEL = '@cf/black-forest-labs/flux-2-klein-4b'; // Each picture uses about 240 of the 10,000 free units an account gets a day, so the daily stop stays well inside them.
+async function draw(env, b) {
+  if (!env.AI) throw new Stop(501, 'Drawing is not set up on this server yet.');
+  const t = (v, n) => String(v || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n), idea = t(b.idea, 900), style = t(b.style, 200), colors = (Array.isArray(b.colors) ? b.colors : []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 6); if (idea.length < 3) throw new Stop(400, 'Describe the idea first.');
+  let old; if (b.before) { const m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(b.before); if (!m) throw new Stop(400, 'That picture could not be read.'); old = new Blob([Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))], { type: 'image/' + m[1] }); }
+  const day = new Date().toISOString().slice(0, 10), k = 'draws-' + day; await env.DB.prepare("DELETE FROM meta WHERE k LIKE 'draws-%' AND k<>?").bind(k).run();
+  const n = await env.DB.prepare("INSERT INTO meta(k,v) VALUES(?1,'1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1 WHERE CAST(v AS INTEGER)<?2 RETURNING v").bind(k, DRAWS).first(); if (!n) throw new Stop(429, `That is ${DRAWS} drawings today, which keeps this free. It starts again at midnight UTC.`);
+  const back = () => env.DB.prepare('UPDATE meta SET v=MAX(0,CAST(v AS INTEGER)-1) WHERE k=?').bind(k).run();
+  const prompt = old ? `Edit image 0, a T-shirt graphic. Change only this: ${idea}. Keep everything else the same: same subject, pose, drawing style and colors. Plain solid pure white background, no shirt, no mockup.` : `A single T-shirt graphic, print-ready artwork. Subject: ${idea}. Style: ${style || 'bold flat color with thick outlines'}. ${colors.length ? `Favor these colors: ${colors.join(', ')}. ` : ''}Flat clean shapes, crisp edges, strong silhouette with a dark outline all the way around, centered with empty space on every side. Plain solid pure white background, no gradient, no shadow on the background, no frame, no shirt, no mockup. No words or letters unless the subject asks for them.`;
+  const run = async (px) => { const f = new FormData(); f.append('prompt', prompt); f.append('width', String(px)); f.append('height', String(px)); if (old) f.append('input_image_0', old, 'before'); const r = new Response(f); let t; try { return (await Promise.race([env.AI.run(MODEL, { multipart: { body: r.body, contentType: r.headers.get('content-type') } }), new Promise((_, no) => { t = setTimeout(() => no(new Error('slow')), 60000); })]))?.image; } finally { clearTimeout(t); } };
+  try { const image = await run(1536).catch((e) => { if (/slow|3036|3040|429|allocation|capacity/i.test(e?.message || '')) throw e; return run(1024); }); if (!image) throw new Error('empty'); return { image, left: DRAWS - Number(n.v) }; } catch (e) {
+    await back(); const m = String(e?.message || ''); console.error('draw', m.slice(0, 200));
+    if (/3036|allocation/i.test(m)) throw new Stop(429, "Your Cloudflare account has used today's free drawing. It starts again at midnight UTC."); if (/nsfw|safety|flagged|moderat/i.test(m)) throw new Stop(422, 'The drawing service turned that idea down. Try describing it another way.'); throw new Stop(502, /slow/.test(m) ? 'The drawing took too long. Try again.' : 'The drawing service is busy. Try again in a minute.');
+  }
+}
+
 // ---------- routes ----------
 const body = async (req, max = 1.9e6) => { const t = await req.text(); if (t.length > max) throw new Stop(413, 'Too large to save.'); try { return JSON.parse(t); } catch { throw new Stop(400, 'Bad request'); } };
 const OKID = /^[\w-]{1,64}$/;
@@ -90,6 +107,7 @@ async function api(req, env, url) {
   if (at === 'GET changes') { const since = Number(url.searchParams.get('since')) || 0; if (now() - who.seen > 300) await env.DB.prepare('UPDATE sessions SET seen=? WHERE id=?').bind(now(), await sha(who.t)).run(); const { results } = await env.DB.prepare('SELECT kind,id,v,rev,gone FROM rows WHERE rev>? ORDER BY rev').bind(since).all(); return json({ rows: results.map((r) => ({ kind: r.kind, id: r.id, rev: r.rev, v: r.gone ? null : JSON.parse(r.v) })) }); }
   if (at === 'POST link') return linkFor(env, who.person, url.origin, DAY);
   if (at === 'POST logout-others') { await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE person=? AND id<>?').bind(who.person, await sha(who.t)), env.DB.prepare('DELETE FROM invites WHERE person=? AND used=0').bind(who.person)]); return json({ ok: true }); }
+  if (at === 'POST draw') return json(await draw(env, await body(req)));
   if (at === 'POST seeded') { await setMeta(env, 'seeded', '1'); return json({ ok: true }); }
   const [root, a, b] = path.split('/');
   if (!who.owner && (root === 'people' || (root === 'printful' && at !== 'GET printful') || root === 'file')) throw new Stop(403, 'Only the owner can do that.');

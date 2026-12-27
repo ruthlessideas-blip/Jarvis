@@ -146,7 +146,29 @@ def lifestyle(name, src, crop, size, polys, hue=None, gamma=1.0, ref=62):
         for q in [m for m in pm if m.startswith(n)]: Z[pm[q] > .5] = v
     S, _ = shade_of(lum(I), A, ref, gamma); S = smooth_noise(fill(S, A > .95)); ph = np.where((A > .02)[..., None], fill(I, cv2.dilate((A > .02).astype(np.uint8), np.ones((5, 5))) == 0), I); return dict(photo=ph, S=S, A=A, Z=Z)
 
+def hood_back(long):
+    """The long sleeve from behind, with a real hood lying on the back. The print on that hood is taken off."""
+    H, W = long['A'].shape; im = load('kids-hoodie-back'); f = im.shape[1]/5000; u = .92; k = u/(2.9*f); tx, ty = W/2+20-485*u, 168-358*u; M = np.array([[k, 0, tx-1200*f*k], [0, k, ty]], np.float32); big = cv2.GaussianBlur(im, (0, 0), .4/k) if k < .7 else im; I = warp(big, M, (W, H)); T = lambda p: [(x*u+tx, y*u+ty) for x, y in p]
+    O = poly((H, W), round_off(T([(300,217),(330,206),(372,236),(400,300),(560,290),(566,262),(594,202),(622,184),(680,200),(733,248),(738,330),(713,450),(640,570),(560,660),(513,702),(480,668),(400,588),(320,500),(272,420),(248,330),(252,270)]), 2))
+    N = poly((H, W), round_off(T([(322,212),(348,204),(372,236),(420,255),(545,250),(596,200),(561,275),(572,300),(556,338),(520,352),(480,356),(425,350),(388,332),(356,292),(346,250)]), 2)); hs = cv2.cvtColor(I, cv2.COLOR_BGR2HSV); blue = (hs[..., 0] > 190) & (hs[..., 0] < 225) & (hs[..., 1] > .6); L = lum(I); lip = (O > .5) & (N < .5); ok = lip & (cv2.erode(blue.astype(np.uint8), np.ones((9, 9))) > 0); r = np.percentile(L[ok], 55); Sl = gb(fill(L/r, ok), 1.2)
+    seam = T([(476,362),(480,470),(484,580),(513,700)]); sm = np.zeros((H, W), np.float32); cv2.polylines(sm, [np.array(seam, np.float32).astype(np.int32).reshape(-1, 1, 2)], False, 1, 3, cv2.LINE_AA); Sl = Sl*(1-.3*gb(sm, 1.6)*1.6); yy = np.mgrid[0:H, 0:W][0].astype(np.float32); edge = np.clip(1-np.abs(gb(N, 1)-.5)*3, 0, 1); rim = cv2.distanceTransform((O > .5).astype(np.uint8), cv2.DIST_L2, 5); Sl = Sl*(1-.28*np.exp(-rim/7))
+    nk = gb((long['skin'] & (yy < 175)).astype(np.float32), 1.4); S = long['S']*(1-.5*np.clip(gb(O, 15)*1.3, 0, 1)*(1-O)); S = S*(1-O)+Sl*O; S = S*(1-N)+.42*N; S = S*(1-.3*edge); vis = N*nk; A = np.maximum(long['A'], O)*(1-vis); ph = long['photo']*(1-nk[..., None])+long['I']*nk[..., None]; Z = long['Z'].copy(); Z[Z == 170] = 0; Z[np.maximum(O, N) > .5] = 255
+    return dict(photo=ph, S=np.clip(S, 0, 2), A=np.clip(A, 0, 1), Z=Z)
+
+def polo(tee):
+    """The T-shirt, given a real shirt collar. The button placket is drawn."""
+    H, W = tee['A'].shape; im = load('person-holds-up-an-orange-dress-shirt'); f = im.shape[1]/5000; u = .70; k = u/(2.444*f); tx, ty = W/2-422*u, tee['top']+26-452*u; M = np.array([[k, 0, tx-1700*f*k], [0, k, ty-250*f*k]], np.float32); big = cv2.GaussianBlur(im, (0, 0), .4/k) if k < .7 else im; I = warp(big, M, (W, H)); T = lambda p: [(x*u+tx, y*u+ty) for x, y in p]
+    O = poly((H, W), T([(205,95),(140,140),(133,185),(165,290),(200,380),(262,560),(282,570),(330,522),(418,455),(470,520),(545,587),(560,580),(600,480),(660,340),(727,200),(690,150),(640,85),(245,62)]), 1); N = poly((H, W), T([(225,40),(249,195),(285,310),(340,380),(400,435),(422,452),(440,435),(520,368),(570,300),(597,204),(625,40)]), 1); C = O*(1-N); L = I[..., 2]*.85+lum(I)*.15; r = np.percentile(L[C > .95], 60); Sc = np.clip(np.power(fill(np.maximum(L, .004)/r, C > .95), .6), .3, 1.5)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); S = tee['S'].copy(); A = tee['A'].copy(); Z = tee['Z'].copy(); Z[Z == 170] = 0; nk = gb((tee['skin'] & (yy < tee['top']+6)).astype(np.float32), 1.4); S = np.where(N > .5, S*.5, S); c = W/2; y0, y1 = tee['top']+24, tee['top']+262; bx = poly((H, W), [(c-21, y0-20), (c+21, y0-20), (c+21, y1), (c-21, y1)], .6); ring = np.clip(gb(cv2.morphologyEx(bx, cv2.MORPH_GRADIENT, np.ones((3, 3))), .9)*1.4, 0, 1); S = S*(1-.3*ring)*(1-.22*np.clip(gb(bx, 6)-bx*2, 0, 1)); i2 = cv2.erode(bx, np.ones((11, 11))); S = S*(1-.13*np.clip(gb(cv2.morphologyEx(i2, cv2.MORPH_GRADIENT, np.ones((3, 3))), .8), 0, 1)); Z[bx > .5] = 0
+    for y in (y0+78, y0+172):
+        d = np.hypot(xx-c, yy-y); b = np.clip(9.5-d, 0, 1); S = S*(1-.45*np.exp(-np.maximum(np.hypot(xx-c-2, yy-y-3)-8, 0)/3)*(1-b)); btn = .95+.16*np.clip((y-yy)/9, -1, 1)-.18*np.exp(-((d-6.5)/1.3)**2)
+        for hx, hy in ((-2, -2), (2, -2), (-2, 2), (2, 2)): btn -= .5*np.exp(-(((xx-c-hx)**2+(yy-y-hy)**2)/1.1))
+        S = S*(1-b)+btn*b; Z[b > .5] = 170
+    S = S*(1-.5*np.clip(gb(np.roll(C, (7, 0), (0, 1)), 7)*1.3, 0, 1)*(1-C)*(1-N)); S = S*(1-C)+Sc*C; e = np.clip(gb(cv2.morphologyEx((C > .5).astype(np.float32), cv2.MORPH_GRADIENT, np.ones((3, 3))), 1), 0, 1); S = S*(1-.3*e); A = np.maximum(A*(1-nk*N), C); ph = tee['photo']*(1-nk[..., None])+tee['I']*nk[..., None]; Z[C > .5] = 170
+    return dict(photo=ph, S=np.clip(S, 0, 2), A=np.clip(A, 0, 1), Z=Z)
+
 R = {n: studio(n) for n in sorted(P, key=lambda n: not n.startswith('long'))}
+R['hood-back'] = hood_back(R['long-back']); R['polo-front'] = polo(R['tee-front'])
 R['hoodie-front'] = hooded(R['long-front']); R['zip-front'] = hooded(R['long-front'], R['bomber-front'])
 R['street-hoodie'] = lifestyle('street', 'man-in-tan-hoodie-looks-up-at-camera', (0, 800, 1500, 2250), 1120, dict(
     cut=[(430,1880),(600,1850),(720,2020),(760,2250),(500,2250)], only=[(0,800),(1500,800),(1500,1300),(1420,1560),(1290,1700),(1262,1800),(1240,1960),(1180,2110),(1125,2100),(1060,2050),(1000,2010),(925,1990),(930,1900),(960,1700),(900,1690),(840,1745),(740,1755),(640,1735),(555,1705),(600,1800),(612,1890),(560,1950),(440,2040),(330,1920),(230,1760),(190,1620),(60,1540),(0,1300)],

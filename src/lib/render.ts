@@ -346,7 +346,7 @@ export function photoFit(c: HTMLCanvasElement) { const k = Math.min((W * 0.94) /
 export interface Frame { w: number; h: number; person: boolean; near?: boolean; noArms?: boolean; top?: number; note?: string; place: (l?: Pick<Layer, 'zone' | 'x'>) => Place }
 /** The size of the picture and where artwork lands in it. */
 export function frameOf(d: Design, side: Side, view: View = side): Frame {
-  const s = shotOf(d, side, view); if (s?.near) { const p = placeNear(s, d); return { w: s.scene.w, h: s.scene.h, person: true, near: true, note: s.note, place: () => p }; } if (s) return { w: s.scene.w, h: s.scene.h, person: true, noArms: s.scene.noArms, top: fitOf(d.family).kind === 'lower' ? s.scene.top : undefined, note: s.note, place: (l) => placeOn(s.scene, d, side, l) };
+  const s = shotOf(d, side, view); if (s?.near) { const p = placeNear(s, d); return { w: s.scene.w, h: s.scene.h, person: true, near: true, note: s.note, place: () => p }; } if (s) return { w: s.scene.w, h: s.scene.h, person: true, noArms: s.scene.noArms, top: fitOf(d.family).kind === 'lower' || side === 'back' ? s.scene.top : undefined, note: s.note, place: (l) => placeOn(s.scene, d, side, l) };
   const v = viewOf(d, side); return { w: W, h: H, person: false, place: () => ({ x: v.x, y: v.y, s: v.k, rot: 0, gx: 0, gy: 0 }) };
 }
 const FIN = ['clean', 'flatlock', 'overlock', 'raw', 'tape'];
