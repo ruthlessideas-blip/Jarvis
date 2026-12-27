@@ -6,7 +6,7 @@ import type { Design, Family, Layer, Side, View } from './types.ts';
 
 const files = import.meta.glob('../photos/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const url = (n: string) => files[`../photos/${n}.webp`];
-export interface Scene { id: string; w: number; h: number; cx: number; neck: number; ppi: number; /** Middle of each sleeve in the photo, right-hand side then left-hand side of the picture: x, y, turn. */ sleeve?: [number, number, number]; other?: [number, number, number]; set: string; /** Close-ups: where the usual spot for art lands, and how far it is turned. */ at?: [number, number, number] }
+export interface Scene { id: string; w: number; h: number; cx: number; neck: number; ppi: number; /** Middle of each sleeve in the photo, right-hand side then left-hand side of the picture: x, y, turn. */ sleeve?: [number, number, number]; other?: [number, number, number]; set: string; /** Close-ups: where the usual spot for art lands, and how far it is turned. On full photos, the same for the center spot. */ at?: [number, number, number]; noArms?: boolean; /** Above this the garment is covered by another one, so no spots are offered. */ top?: number }
 const S = { w: 1300, h: 1138, cx: 650, neck: 138, ppi: 47, set: 'studio' };
 const SC: Record<string, Scene> = {
   'tee-front': { ...S, id: 'tee-front', sleeve: [1125, 430, 10], other: [162, 430, -10] }, 'tee-back': { ...S, id: 'tee-back', neck: 150, sleeve: [1138, 600, 10], other: [166, 600, -10] },
@@ -15,10 +15,15 @@ const SC: Record<string, Scene> = {
   'bomber-front': { ...S, id: 'bomber-front', sleeve: [1126, 520, 6], other: [155, 520, -6] }, 'wind-front': { ...S, id: 'wind-front', set: 'wind', sleeve: [1070, 420, 6] },
   'studio-tee': { id: 'studio-tee', w: 1100, h: 1103, cx: 545, neck: 192, ppi: 41, set: 'white', sleeve: [855, 340, 10], other: [198, 340, -10] },
   'street-hoodie': { id: 'street-hoodie', w: 1120, h: 1083, cx: 592, neck: 208, ppi: 41, set: 'street', sleeve: [985, 450, 12], other: [160, 430, -4] },
-  'set-hoodie': { id: 'set-hoodie', w: 1000, h: 1460, cx: 512, neck: 505, ppi: 38, set: 'set', sleeve: [800, 470, 0] },
+  'tank-front': { ...S, id: 'tank-front', cx: 635, neck: 150, ppi: 49, set: 'gym' }, 'dress-front': { ...S, id: 'dress-front', ppi: 20, set: 'garden', at: [660, 420, 0], noArms: true },
+  'skirt-front': { ...S, id: 'skirt-front', ppi: 34, set: 'plain', at: [545, 640, 0] }, 'shorts-front': { ...S, id: 'shorts-front', ppi: 41, set: 'plain', at: [880, 560, -4], top: 420 },
+  'cap-front': { ...S, id: 'cap-front', ppi: 118, set: 'plain', at: [632, 625, 0] }, 'bag-front': { ...S, id: 'bag-front', ppi: 70, set: 'plain', at: [650, 390, 0] }, 'socks-front': { ...S, id: 'socks-front', ppi: 92, set: 'plain', at: [925, 560, 0] },
+  'beanie-front': { ...S, id: 'near-beanie', ppi: 148, set: 'plain', at: [590, 830, 0] },
+  'set-hoodie': { id: 'set-hoodie', w: 1000, h: 1460, cx: 512, neck: 505, ppi: 38, set: 'set', sleeve: [800, 470, 0], top: 1020 },
 };
 type Look = { set: string; label: string; front: string; back?: string; note?: string; backNote?: string };
 const hoodBack = 'The back photo is a crewneck, so your hood is not shown from behind.';
+const jacketBack = 'The back photo is a crewneck, so your collar is not shown.';
 export const LOOKS: Partial<Record<Family, Look[]>> = {
   tee: [{ set: 'studio', label: 'Blue studio', front: 'tee-front', back: 'tee-back' }, { set: 'white', label: 'White studio', front: 'studio-tee' }],
   jersey: [{ set: 'studio', label: 'Blue studio', front: 'tee-front', back: 'tee-back', note: 'Shown on a crew-neck cut. Your jersey has a V neck.' }],
@@ -26,9 +31,17 @@ export const LOOKS: Partial<Record<Family, Look[]>> = {
   crewneck: [{ set: 'studio', label: 'Blue studio', front: 'long-front', back: 'long-back' }],
   hoodie: [{ set: 'studio', label: 'Blue studio', front: 'hoodie-front', back: 'long-back', backNote: hoodBack }, { set: 'street', label: 'Daylight', front: 'street-hoodie' }, { set: 'set', label: 'Full set', front: 'set-hoodie' }],
   ziphoodie: [{ set: 'studio', label: 'Blue studio', front: 'zip-front', back: 'long-back', backNote: hoodBack }],
-  jacket: [{ set: 'studio', label: 'Bomber', front: 'bomber-front' }, { set: 'wind', label: 'Windbreaker', front: 'wind-front' }],
-  varsity: [{ set: 'studio', label: 'Blue studio', front: 'bomber-front', note: 'Shown on a zip bomber. Your varsity jacket closes with snaps.' }],
-  pants: [{ set: 'set', label: 'Full set', front: 'set-hoodie' }],
+  jacket: [{ set: 'studio', label: 'Bomber', front: 'bomber-front', back: 'long-back', backNote: jacketBack }, { set: 'wind', label: 'Windbreaker', front: 'wind-front' }],
+  varsity: [{ set: 'studio', label: 'Blue studio', front: 'bomber-front', back: 'long-back', backNote: jacketBack, note: 'Shown on a zip bomber. Your varsity jacket closes with snaps.' }],
+  pants: [{ set: 'set', label: 'Full set', front: 'set-hoodie', note: 'The hoodie covers the hips here. For art on the hip, use Pattern.' }],
+  tank: [{ set: 'gym', label: 'On a person', front: 'tank-front' }],
+  dress: [{ set: 'garden', label: 'On a person', front: 'dress-front', note: 'Shown on a long dress with straps. For sleeves, use Pattern.' }],
+  skirt: [{ set: 'plain', label: 'On a person', front: 'skirt-front', note: 'Shown on a pleated skirt.' }],
+  shorts: [{ set: 'plain', label: 'On a person', front: 'shorts-front', note: 'The shirt covers the hips here. For art on the hip, use Pattern.' }],
+  cap: [{ set: 'plain', label: 'On a person', front: 'cap-front' }],
+  beanie: [{ set: 'plain', label: 'On a person', front: 'beanie-front' }],
+  bag: [{ set: 'plain', label: 'Photo', front: 'bag-front' }],
+  socks: [{ set: 'plain', label: 'Photo', front: 'socks-front', back: 'socks-front', note: 'Shown on ankle socks.' }],
 };
 export const looksFor = (d: Design): Look[] => { const l = LOOKS[d.family] || []; return d.pieces?.length ? (d.pieces.every((p) => LOOKS[p.family]?.[0].set === 'studio') ? l.filter((x) => x.set === 'studio') : []) : l; };
 export interface Shot { scene: Scene; pieces: Scene[]; note?: string; /** Set on close-ups, with the garment (0 is the main one) that the body and sleeve cloth come from. */ near?: { view: View; body: number; sleeve: number } }
@@ -85,6 +98,7 @@ export interface Place { x: number; y: number; s: number; rot: number; gx: numbe
 export function placeOn(c: Scene, d: Design, side: Side, l?: Pick<Layer, 'zone' | 'x'>): Place {
   const sh = shapeOf(d.family, side), s = c.ppi / sh.perInch;
   if (d.family === 'pants') return { x: 800, y: 1160, s, rot: 0, gx: sh.spots.center.x, gy: sh.spots.center.y };
+  if (c.at) { const q = side === 'back' ? sh.spots.fullBack : sh.spots.center; return { x: c.at[0], y: c.at[1], s, rot: c.at[2], gx: q.x, gy: q.y }; }
   if (l?.zone === 'sleeves' && c.sleeve && sh.spots.sleeve) { const m = l.x < 500 ? -1 : 1, q = sh.spots.sleeve, [x, y, rot] = m < 0 ? c.other || [2 * c.cx - c.sleeve[0], c.sleeve[1], -c.sleeve[2]] : c.sleeve; return { x, y, s, rot, gx: 500 + m * (q.x - 500), gy: q.y }; }
   return { x: c.cx, y: c.neck, s, rot: 0, gx: 500, gy: fitOf(d.family, side).neck, kx: 0.8 }; // a body curves away, so side placements sit closer in than on a flat garment
 }

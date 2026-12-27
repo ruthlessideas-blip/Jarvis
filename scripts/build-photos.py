@@ -89,7 +89,7 @@ def studio(name):
         Z[:] = np.where(up, 0, 85)
     else: S, _ = shade_of(L, A*(1-keep), c['ref'], c['gamma'])
     skin = (g < .3) & (isbg < .3) & (yy < top+60); 
-    if 'neck' in c: d = cv2.distanceTransform((~skin).astype(np.uint8), cv2.DIST_L2, 5); near = (d < c['neck']) & (np.abs(xx-W/2-(20 if c.get('back') else 0)) < 215); Z[near & (A > .1)] = 170
+    if 'neck' in c: d = cv2.distanceTransform((~skin).astype(np.uint8), cv2.DIST_L2, 5); off = np.abs(xx-W/2-(20 if c.get('back') else 0)); near = (d < c['neck']*(np.sqrt(np.clip((215-off)/90, 0, 1)) if c.get('back') else 1)) & (off < 215); Z[near & (A > .1)] = 170
     if 'collar' in c: Z[poly((H, W), T(c['collar']), 0) > .5] = 170
     S = fill(S, solid & (keep < .1)); S = smooth_noise(S, 'long' in name, c.get('soft', 1))
     ph = I*(plate['bg']/np.maximum(bg, .05)); A = A*(1-keep); ph = np.where((A > .02)[..., None], fill(ph, cv2.dilate((A > .02).astype(np.uint8), np.ones((5, 5))) == 0), ph)

@@ -3,7 +3,7 @@ import { TECHS } from '../lib/art.ts';
 import { blankOf, CATALOG, costOf, inches, review, routeFit, suggestRetail, TIERS } from '../lib/craft.ts';
 import { draw, getAsk, promptFor, STYLES, whyNot, type Ask } from '../lib/dream.ts';
 import { blobOf, inchFmt, pngAt300, saveFile, slug } from '../lib/export.ts';
-import { FAMILIES, shapeOf, SPOT_LABELS } from '../lib/garments.ts';
+import { FAMILIES, shapeOf, spotName } from '../lib/garments.ts';
 import { preload } from '../lib/people.ts';
 import { httpsLink, listing, onBlank, pickBlank, podBlanks, podFiles, PRODUCTS, SITES, siteOf, stepsFor, techsOf } from '../lib/pod.ts';
 import { render, sourceOf, thumb, type Ctx } from '../lib/render.ts';
@@ -95,7 +95,7 @@ function ProductStep({ d, l, brand, ctx, setSide }: { d: Design; l?: Layer; bran
   return <><h3>Put it on</h3><div className="techs where">{PRODUCTS.map((f) => <button key={f} aria-pressed={d.family === f} onClick={() => f !== d.family && edit((q) => on_(q, f))}>{pics[f] ? <img src={pics[f]} alt="" /> : <i style={{ background: 'var(--soft)' }} />}<span>{FAMILIES[f].label}</span></button>)}</div>
     {list.length > 0 && <Field label="Exact garment" hint={b ? `${b.material || 'Material not listed'}. Sizes ${b.sizes[0]} to ${b.sizes.at(-1)}.` : undefined}><select id="blank" value={d.blankId ?? ''} onChange={(e) => edit((q) => onBlank(q, list.find((x) => x.id === +e.target.value)))}>{!b && <option value="">Pick one</option>}{list.map((x) => <option key={x.id} value={x.id}>{x.brand} {x.title.split('|')[0].trim()}, {money(x.from)}</option>)}</select></Field>}
     {b && b.colors.length > 0 && <><h3>Color</h3><Swatches label="Stock colors" value={d.colors.body} options={b.colors} onPick={(c) => { const x = b.colors.some(([, h]) => h === c) ? c : onBlank({ ...d, colors: { ...d.colors, body: c } }, b).colors.body; edit((q) => ({ ...q, colors: { body: x, sleeve: x, trim: x } })); }} /></>}
-    {l && <><h3>{d.layers.length > 1 ? `Where ${l.name || 'the art'} goes` : 'Where it goes'}</h3><div className="chips">{Object.keys(spots).map((k) => <button key={k} onClick={() => place(k)}>{SPOT_LABELS[k]}</button>)}</div>
+    {l && <><h3>{d.layers.length > 1 ? `Where ${l.name || 'the art'} goes` : 'Where it goes'}</h3><div className="chips">{Object.keys(spots).map((k) => <button key={k} onClick={() => place(k)}>{spotName(d.family, k)}</button>)}</div>
       <Range label="Width" min={1} max={14} step={0.125} value={Math.min(14, inches(l, d))} show={inchFmt(inches(l, d))} onChange={(v) => patch(l.id, { w: v * ppi(d, l.side) })} />
       {techs.length > 1 && <div className="chips" role="group" aria-label="How">{techs.map((t) => <button key={t} aria-pressed={l.tech === t} onClick={() => patch(l.id, { tech: t })}>{TECHS.find((x) => x.id === t)!.label}</button>)}</div>}</>}</>;
 }

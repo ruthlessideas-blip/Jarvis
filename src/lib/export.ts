@@ -1,4 +1,4 @@
-import { FAMILIES, shapeOf, SPOT_LABELS } from './garments.ts';
+import { FAMILIES, shapeOf, spotName } from './garments.ts';
 import { hex, lum, palette, TECHS } from './art.ts';
 import { kindOf } from './stitch.ts';
 import { aspectOf, frameOf, printFile, render, type Ctx } from './render.ts';
@@ -29,7 +29,7 @@ export async function pngAt300(c: HTMLCanvasElement): Promise<Blob> {
   return new Blob([b.subarray(0, 33), p, b.subarray(33)], { type: 'image/png' });
 }
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const near = (l: Layer, d: Design) => { const s = shapeOf(d.family, l.side).spots; let best = '', bd = 1e9; for (const [k, v] of Object.entries(s)) if (v.side === l.side) { const q = Math.hypot(v.x - l.x, v.y - l.y); if (q < bd) { bd = q; best = k; } } return bd < 40 ? SPOT_LABELS[best] : 'Custom'; };
+const near = (l: Layer, d: Design) => { const s = shapeOf(d.family, l.side).spots; let best = '', bd = 1e9; for (const [k, v] of Object.entries(s)) if (v.side === l.side) { const q = Math.hypot(v.x - l.x, v.y - l.y); if (q < bd) { bd = q; best = k; } } return bd < 40 ? spotName(d.family, best) : 'Custom'; };
 
 /** Horizontal offset from the center line, and the drop from the top of the garment to the top of the art. */
 export function where(l: Layer, d: Design, ctx?: Ctx): string {

@@ -3,7 +3,7 @@ import { hex, lum, palette, TECHS } from './art.ts';
 import { gap, gapText, gsmOf, inch1, ppi } from './blanks.ts';
 import { blankOf, extrasOf, fabricLine, inches, review, ROUTES, sizeNote, sizeRun, sizeSpec, type Route } from './craft.ts';
 import { blobOf, pngAt300, slug } from './export.ts';
-import { FAMILIES, SPOT_LABELS, shapeOf } from './garments.ts';
+import { FAMILIES, spotName, shapeOf } from './garments.ts';
 import { artOf, isTrim, tagCanvas, tagName, tagOf } from './kit.ts';
 import { apart, pantone } from './pantone.ts';
 import { Pdf } from './pdf.ts';
@@ -18,7 +18,7 @@ const hx = (c: number[]) => '#' + c.map((v) => Math.round(v).toString(16).padSta
 /** The Pantone code to print: the one the brand typed in if this is a brand color, otherwise the nearest match. */
 export function codeFor(c: string, b: Brand): string { const i = b.colors.findIndex((x) => x.toLowerCase() === c.toLowerCase()), own = i >= 0 ? b.pms?.[i]?.trim() : '', p = pantone(c); return own || `near ${p.code}${p.off > 8 ? ' (rough)' : ''}`; }
 const inksOf = (l: Layer, c: HTMLCanvasElement): string[] => { if (l.kind === 'text') return [l.color || '#ffffff']; if (['halftone', 'foil'].includes(l.tech)) return [l.border]; if (['emboss', 'deboss'].includes(l.tech)) return []; const t = document.createElement('canvas'), k = 200 / c.width; t.width = 200; t.height = Math.max(1, Math.round(c.height * k)); const g = t.getContext('2d')!; g.drawImage(c, 0, 0, t.width, t.height); const out: string[] = []; for (const x of palette(g.getImageData(0, 0, t.width, t.height).data, Math.min(6, l.inks)).map(hx)) if (!out.some((y) => apart(x, y) < 5)) out.push(x); return out; };
-const spotOf = (l: Layer, d: Design) => { if (l.zone === 'sleeves') return l.x > 500 === (l.side === 'front') ? 'Left sleeve' : 'Right sleeve'; let best = '', bd = 45; for (const [k, v] of Object.entries(shapeOf(d.family, l.side).spots)) if (v.side === l.side) { const q = Math.hypot(v.x - l.x, v.y - l.y); if (q < bd) { bd = q; best = k; } } return best ? SPOT_LABELS[best] : l.side === 'front' ? 'Front' : 'Back'; };
+const spotOf = (l: Layer, d: Design) => { if (l.zone === 'sleeves') return l.x > 500 === (l.side === 'front') ? 'Left sleeve' : 'Right sleeve'; let best = '', bd = 45; for (const [k, v] of Object.entries(shapeOf(d.family, l.side).spots)) if (v.side === l.side) { const q = Math.hypot(v.x - l.x, v.y - l.y); if (q < bd) { bd = q; best = k; } } return best ? spotName(d.family, best) : l.side === 'front' ? 'Front' : 'Back'; };
 const across = (l: Layer, d: Design) => { const o = (l.x - 500) / ppi(d, l.side); return l.zone === 'sleeves' ? 'On the sleeve' : Math.abs(o) < 0.07 ? 'Centered' : `${inch1(Math.abs(o))} off center, toward the wearer's ${o > 0 === (l.side === 'front') ? 'left' : 'right'}`; };
 
 export function productionPdf(d: Design, b: Brand, ctx: Ctx, route: Route): Pdf {

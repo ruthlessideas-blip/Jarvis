@@ -227,7 +227,7 @@ function lower(o: { top: number; waist: number; hip: number; hemY: number; leg: 
   const mx = o.skirt ? C : C + gap + leg * 0.55;
   s.spots.leftChest = { side: 'front', zone: 'body', x: C + hip * 0.58, y: crotch - 20, w: 3.5 };
   s.spots.center = { side: 'front', zone: 'body', x: mx, y: crotch + (end - crotch) * 0.4, w: 5 };
-  s.spots.full = { side: 'front', zone: 'body', x: C, y: (bot + hemY) / 2, w: 22 };
+  s.spots.full = { side: 'front', zone: 'body', x: C, y: o.skirt ? (bot + hemY) / 2 : crotch - 30, w: 22 };
   s.spots.upperBack = { side: 'back', zone: 'body', x: C + 120, y: bot + 126, w: 3.5 };
   s.spots.fullBack = { side: 'back', zone: 'body', x: C, y: bot + 160, w: 11 };
   s.tags.hem = { x: C + hip - 46, y: bot + 40, zone: 'body' }; s.tags.patch = { x: C + hip * 0.58, y: crotch - 20, zone: 'body' }; s.crops.hem = [C - 20, end - 220, gap + leg + 60, 270];
@@ -333,7 +333,10 @@ export function shapeOf(f: Family, side: Side): Shape {
   }
   return s;
 }
-export const SPOT_LABELS: Record<string, string> = { leftChest: 'Left chest', center: 'Center', full: 'Full front', sleeve: 'Sleeve', hood: 'Hood', upperBack: 'Upper back', fullBack: 'Full back' };
+const SPOTS: Record<string, string> = { leftChest: 'Left chest', center: 'Center', full: 'Full front', sleeve: 'Sleeve', hood: 'Hood', upperBack: 'Upper back', fullBack: 'Full back' };
+const LEGS = { leftChest: 'Hip', center: 'Leg', full: 'All over front', upperBack: 'Back pocket', fullBack: 'Seat' }, SKIRT = { leftChest: 'Hip', center: 'Low center', full: 'All over front', upperBack: 'Back hip', fullBack: 'Center back' }, ITEM = { full: 'Large', fullBack: 'Back' };
+/** What to call a spot on this garment: shorts have a hip and a leg, not a chest. */
+export const spotName = (f: Family, k: string): string => (({ pants: LEGS, shorts: LEGS, leggings: LEGS, skirt: SKIRT, cap: ITEM, beanie: ITEM, bucket: ITEM, tote: ITEM, bag: ITEM, socks: ITEM } as Partial<Record<Family, Record<string, string>>>)[f]?.[k] ?? SPOTS[k] ?? k);
 
 export type Part = 'all' | 'arms' | 'torso' | 'hood';
 const inPart = (p: Panel, part: Part) => part === 'all' || (part === 'arms' ? !!p.arm : part === 'hood' ? p.zone === 'hood' || (p.role === 'inside' && !p.arm) : !p.arm);

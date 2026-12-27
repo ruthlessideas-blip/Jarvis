@@ -29,7 +29,13 @@ Unless the table says otherwise, photographs come from [Burst by Shopify](https:
 | near-tote | Built from two photos: cloth from white-dress-and-tattoo, wall and table from backpack-in-black. The shape and stitching are drawn |
 | near-band | white-t-shirt-detail. The rib band and backdrop are drawn |
 | near-cap (tan-cap) | [Nappy](https://nappy.co) photo z8ZXufcbGuwvVoMNyAqnG, free for commercial and personal use. Two sewn badges removed |
-| near-shorts (teal-shorts) | [Nappy](https://nappy.co) photo eW1qQueS0seuuLmJRgJ5l, same terms |
+| tank-front | fitness-workout |
+| cap-front | young-man-adjusts-his-baseball-cap, with the team logo removed |
+| bag-front | backpack-in-black |
+| socks-front | white-socks-back, on a new backdrop |
+| skirt-front | leather-skirt, with the top above it turned grey. [PxHere](https://pxhere.com) photo 733181, listed there as CC0 |
+| dress-front | flowing-summer-green-dress |
+| near-shorts, shorts-front (teal-shorts) | [Nappy](https://nappy.co) photo eW1qQueS0seuuLmJRgJ5l, same terms |
 | near-beanie (grey-beanie) | [PxHere](https://pxhere.com) photo 158800, listed there as CC0 |
 | near-leggings (grey-leggings) | [PxHere](https://pxhere.com), woman in a side plank, listed there as CC0. Turned upright on a new backdrop |
 

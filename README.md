@@ -15,7 +15,7 @@ A clothing brand studio. Run as many brands as you like, switch between them, de
 - **Make it.** Compares print on demand, a local decorator and cut and sew. Shows cost, margin and problems to fix before you order.
 - **Collabs.** Two brands, shared products, sign-off and profit split.
 - **Print on demand mode.** Describe an idea and Claude draws it, or add a picture. Then pick a real stock garment, pick a print site, and save the art at that site's size with photos and listing words. The site link comes back to Products. Tool lists open at the end or on request.
-- **On people.** Tees, jerseys, long sleeves, crewnecks, hoodies, zip hoodies, jackets, varsity jackets and sweatpants are shown on real people. The cloth is stored as light and shadow, so any color, fabric or artwork takes on the real folds. Other garments use the pattern view, or your own photo.
+- **On people.** Tees, jerseys, long sleeves, crewnecks, hoodies, zip hoodies, jackets, varsity jackets, tanks, dresses, skirts, shorts, caps, beanies and sweatpants are shown on real people. Backpacks and socks are real photos too. The cloth is stored as light and shadow, so any color, fabric or artwork takes on the real folds. Other garments use the pattern view, or your own photo.
 - **Stitch.** Sew up to four more garments onto any garment: halves, diagonals, panels, sleeves, hoods, layers, or a bottom under a top. Five seam finishes. Works on people for the studio-photo garments and on the pattern for everything.
 - **Selling.** Social images in four sizes, wholesale line sheet, Shopify import file, pre-order break-even, size split and branded extras.
 - **Makers.** Who is best at what in printing, blanks, factories, mockups and selling.
@@ -83,5 +83,5 @@ Below 600 px the menu sits at the bottom and the garment stays in view above the
 - Creating listings in a Shopify store.
 - Drawing from words on the private server. It works in the Claude version.
 
-- Photos of people in caps, dresses, polos, tanks, shorts, leggings, skirts and other accessories, and back views of hoods and jackets.
+- Front photos of polos, cropped tees, cropped tops, leggings, bucket hats and totes, and back photos of hoods, jacket collars, bottoms, dresses, tanks and hats.
 - Costs outside the Printful catalog are planning estimates, not quotes.

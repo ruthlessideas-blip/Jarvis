@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cropOf, gap, gapText, ppi, printArea, sideOf, spotsIn, lean } from '../lib/blanks.ts';
-import { shapeOf, SPOT_LABELS } from '../lib/garments.ts';
+import { fitOf, shapeOf, spotName } from '../lib/garments.ts';
 import { aspectOf, frameOf, glError, render, viewOf, type Ctx } from '../lib/render.ts';
 import { edit, gesture } from '../lib/store.ts';
 import { inNear, nearShot } from '../lib/people.ts';
@@ -52,7 +52,7 @@ export function Stage({ d: d0, view, ctx, sel, onSel, onAdd, onTag, area, alert 
   if (bad) return <div className="stagebox bad"><p>{bad}</p></div>;
   const o = l && onto(l), px = (cv.current?.clientWidth || W * zoom) / W, others = act ? [] : d.layers.filter((q) => seen(q) && q.id !== l?.id), spots = spotsIn(d, view),
     // Places to tap: each puts the chosen art there, or asks for a picture when none is chosen. Ones already under art are left out.
-    mover = l?.tag ? undefined : l || (onAdd ? undefined : d.layers.find((q) => !q.hidden && !q.tag)), free = act || l?.tag || (!mover && !onAdd) ? [] : Object.entries(spots).filter(([, p]) => !d.layers.some((q) => seen(q) && Math.abs(p.x - q.x) < q.w / 2 + 34 && Math.abs(p.y - q.y) < (q.w * aspectOf(q, ctx)) / 2 + 34)).map(([k, p]) => ({ k, p, at: onto({ x: p.x, y: p.y, w: 0, rot: 0, zone: p.zone, side } as Layer) })).filter((s, i, a) => s.at.x > 0 && s.at.x < W && s.at.y > 0 && s.at.y < H && !a.slice(0, i).some((b) => Math.hypot(b.at.x - s.at.x, b.at.y - s.at.y) * px < 46)),
+    mover = l?.tag ? undefined : l || (onAdd ? undefined : d.layers.find((q) => !q.hidden && !q.tag)), free = act || l?.tag || (!mover && !onAdd) ? [] : Object.entries(spots).filter(([, p]) => !d.layers.some((q) => seen(q) && Math.abs(p.x - q.x) < q.w / 2 + 34 && Math.abs(p.y - q.y) < (q.w * aspectOf(q, ctx)) / 2 + 34)).filter(([, p]) => !(f.noArms && p.zone === 'sleeves')).map(([k, p]) => ({ k, p, at: onto({ x: p.x, y: p.y, w: 0, rot: 0, zone: p.zone, side } as Layer) })).filter((s, i, a) => s.at.x > 0 && s.at.x < W && s.at.y > (f.top || 0) && s.at.y < H && !a.slice(0, i).some((b) => Math.hypot(b.at.x - s.at.x, b.at.y - s.at.y) * px < 46)),
     tap = (k: string) => { const p = spots[k]; if (!mover) return onAdd!(k); edit((q) => ({ ...q, layers: q.layers.map((x) => (x.id === mover.id ? { ...x, side, zone: d.photoId ? 'all' : p.zone, x: p.x, y: p.y, w: p.w * pi, rot: lean(d, p.zone, p.x) } : x)) })); onSel(mover.id); },
     low = !!o && (o.y - (o.w * aspectOf(l, ctx)) / 2) * px < 44, g = l && gap(l, d, aspectOf(l, ctx)), half = l ? (Math.abs(l.w * Math.sin((l.rot * Math.PI) / 180)) + Math.abs(l.w * aspectOf(l, ctx) * Math.cos((l.rot * Math.PI) / 180))) / 2 : 0,
     // The line from the seam to the art that the measurement describes.
@@ -67,8 +67,8 @@ export function Stage({ d: d0, view, ctx, sel, onSel, onAdd, onTag, area, alert 
       {lines.x != null && l && <div className="guide up" style={line(lines.x)} />}{lines.y != null && l && <div className="guide" style={line(undefined, lines.y)} />}
       {wait && <p className="wait" role="status">Opening the photo...</p>}
       {others.map((q) => { const b = onto(q); return <div key={q.id} className="other" style={{ left: `${(b.x / W) * 100}%`, top: `${(b.y / H) * 100}%`, width: `${(b.w / W) * 100}%`, aspectRatio: String(1 / aspectOf(q, ctx)), transform: `translate(-50%,-50%) rotate(${b.rot}deg)` }} />; })}
-      {free.map(({ k, at }) => <button key={k} className={'spot' + (mover ? '' : ' plus')} style={{ left: `${(at.x / W) * 100}%`, top: `${(at.y / H) * 100}%` }} aria-label={mover ? `Move the art to ${SPOT_LABELS[k] || k}` : `Add a picture at ${SPOT_LABELS[k] || k}`} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onClick={() => tap(k)}><i /><b>{SPOT_LABELS[k] || k}</b></button>)}
-      {tp && tq && <button className="spot plus" style={{ left: `${(tq.x / W) * 100}%`, top: `${(tq.y / H) * 100}%` }} onPointerDown={(e) => e.stopPropagation()} onClick={() => onTag!(at!)}><i /><b>{at === 'neck' ? 'Add neck label' : 'Add hem tag'}</b></button>}
+      {free.map(({ k, at }) => <button key={k} className={'spot' + (mover ? '' : ' plus')} style={{ left: `${(at.x / W) * 100}%`, top: `${(at.y / H) * 100}%` }} aria-label={mover ? `Move the art to ${spotName(d.family, k)}` : `Add a picture at ${spotName(d.family, k)}`} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onClick={() => tap(k)}><i /><b>{spotName(d.family, k)}</b></button>)}
+      {tp && tq && <button className="spot plus" style={{ left: `${(tq.x / W) * 100}%`, top: `${(tq.y / H) * 100}%` }} onPointerDown={(e) => e.stopPropagation()} onClick={() => onTag!(at!)}><i /><b>{at === 'neck' ? 'Add neck label' : fitOf(d.family).kind === 'item' ? 'Add tag' : 'Add hem tag'}</b></button>}
       {bar && <div className="rule" style={{ left: `${(bar.at.x / W) * 100}%`, top: `${(bar.at.y / H) * 100}%`, height: `${(bar.h / H) * 100}%`, transform: `translate(-50%,-50%) rotate(${bar.at.rot}deg)` }} />}
       {l && o && <div className={'sel' + (o.w * px < 96 ? ' tiny' : '')} style={{ left: `${(o.x / W) * 100}%`, top: `${(o.y / H) * 100}%`, width: `${(o.w / W) * 100}%`, aspectRatio: String(1 / aspectOf(l, ctx)), transform: `translate(-50%,-50%) rotate(${o.rot}deg)` }}>
         <i className={low ? 'turn low' : 'turn'} onPointerDown={(e) => start(e, 'turn')} />{['nw', 'ne', 'se', 'sw'].map((c) => <i key={c} className={c} onPointerDown={(e) => start(e, 'size')} />)}

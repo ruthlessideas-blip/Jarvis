@@ -316,7 +316,7 @@ function personComp(d: Design, side: Side, shot: Shot, k: number): Comp | null {
     run(sg, () => sg.drawImage(l.shade, ...box));
     run(cg, () => { cg.clearRect(...box); for (const z of zs) cg.drawImage(dye(l.zones[z], col[z]), ...box); });
     run(ig, () => { ig.clearRect(...box); for (const z of zs) ig.drawImage(dye(l.zones[z], `rgb(${(i + 1) * 40},0,0)`), ...box); });
-    run(bg, () => { bg.clearRect(...box); if (pants) bg.drawImage(l.zones.bottoms, ...box); else { bg.drawImage(l.zones.body, ...box); if (trunk) bg.drawImage(l.zones.sleeve, ...box); } });
+    run(bg, () => { bg.clearRect(...box); if (pants) bg.drawImage(l.zones.bottoms, ...box); else { bg.drawImage(l.zones.body, ...box); if (c.family === 'beanie') bg.drawImage(l.zones.trim, ...box); if (trunk) bg.drawImage(l.zones.sleeve, ...box); } });
     run(ag, () => { ag.clearRect(...box); if (!pants && !trunk) ag.drawImage(l.zones.sleeve, ...box); });
   };
   if (shot.near) { // one photo, with each part dyed as the garment it comes from
@@ -343,10 +343,10 @@ function personComp(d: Design, side: Side, shot: Shot, k: number): Comp | null {
 }
 export function photoFit(c: HTMLCanvasElement) { const k = Math.min((W * 0.94) / c.width, (H * 0.94) / c.height), w = c.width * k, h = c.height * k; return { x: (W - w) / 2, y: (H - h) / 2, w, h }; }
 
-export interface Frame { w: number; h: number; person: boolean; near?: boolean; note?: string; place: (l?: Pick<Layer, 'zone' | 'x'>) => Place }
+export interface Frame { w: number; h: number; person: boolean; near?: boolean; noArms?: boolean; top?: number; note?: string; place: (l?: Pick<Layer, 'zone' | 'x'>) => Place }
 /** The size of the picture and where artwork lands in it. */
 export function frameOf(d: Design, side: Side, view: View = side): Frame {
-  const s = shotOf(d, side, view); if (s?.near) { const p = placeNear(s, d); return { w: s.scene.w, h: s.scene.h, person: true, near: true, note: s.note, place: () => p }; } if (s) return { w: s.scene.w, h: s.scene.h, person: true, note: s.note, place: (l) => placeOn(s.scene, d, side, l) };
+  const s = shotOf(d, side, view); if (s?.near) { const p = placeNear(s, d); return { w: s.scene.w, h: s.scene.h, person: true, near: true, note: s.note, place: () => p }; } if (s) return { w: s.scene.w, h: s.scene.h, person: true, noArms: s.scene.noArms, top: fitOf(d.family).kind === 'lower' ? s.scene.top : undefined, note: s.note, place: (l) => placeOn(s.scene, d, side, l) };
   const v = viewOf(d, side); return { w: W, h: H, person: false, place: () => ({ x: v.x, y: v.y, s: v.k, rot: 0, gx: 0, gy: 0 }) };
 }
 const FIN = ['clean', 'flatlock', 'overlock', 'raw', 'tape'];
