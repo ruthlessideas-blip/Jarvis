@@ -56,11 +56,11 @@ def smooth_noise(S, heather=False, soft=1.0):
     if soft < 1: l = np.log(np.maximum(S, .02)); b = gb(l, 14); S = np.exp(b*soft+(l-b)*min(1, soft+.12))
     return S
 def save(name, photo, S, A, Z, q=80):
-    """photo.jpg holds everything except the cloth. shade.jpg is light and shadow. mask.png: G coverage, B part (0 body, 85 sleeve, 170 trim, 255 bottoms)."""
-    cv2.imwrite(f'{OUT}/{name}.jpg', np.clip(photo*255, 0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, q])
-    cv2.imwrite(f'{OUT}/{name}-shade.jpg', np.clip(S*127.5, 0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 84])
+    """photo holds everything except the cloth. -shade is light and shadow. -mask: G coverage, B part (0 body, 85 sleeve, 170 trim, 255 bottoms)."""
+    cv2.imwrite(f'{OUT}/{name}.webp', np.clip(photo*255, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, q])
+    cv2.imwrite(f'{OUT}/{name}-shade.webp', np.clip(S*127.5, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 80])
     m = np.zeros(A.shape+(3,), np.uint8); m[..., 1] = np.clip(np.round(A*15)*17, 0, 255); m[..., 0] = Z; m[..., 2] = 0
-    cv2.imwrite(f'{OUT}/{name}-mask.png', m, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    cv2.imwrite(f'{OUT}/{name}-mask.webp', m, [cv2.IMWRITE_WEBP_QUALITY, 101])
 
 plate = {}
 def studio(name):

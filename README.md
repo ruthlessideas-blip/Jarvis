@@ -7,7 +7,7 @@ A clothing brand studio. Run as many brands as you like, switch between them, de
 - **Brands.** Each has its own colors, logo, lettering, story and price level. Switching brand recolors the studio and swaps the product list.
 - **Brand Kit.** Logos and marks, colors with the nearest Pantone code, lettering, and a neck label, hem tag, patch and hangtag designed once. One tap puts them on any garment.
 - **Blanks.** Twelve good ones to start from, then all 411 with filters for fabric weight, fit, wash and color. 250 have the supplier's real measurements, and designs on those are measured on the size you pick.
-- **Six views.** Front, back, both sleeves, inside neck and hem. Close-ups of tops are real photos, dyed and joined like the full view. Bottoms, dresses, hats and bags use the pattern view.
+- **Six views.** Front, back, both sleeves, inside neck and hem. Close-ups of tops are real photos, dyed and joined like the full view. Hats and bags have a Tag view.
 - **Placement in inches.** Live size and distance from the real seam, snapping, alignment, and the usual print area. Warnings for low DPI, lines too thin for the method, art across a seam, pocket or zip, and colors that vanish into the cloth.
 - **Lettering.** Arched, badge, college, stack, bar and ballpark layouts, and a worn-in finish that prints as shown.
 - **Studio.** Drop in a picture and see it as an inlaid panel, jacquard knit, embroidery, chenille, puff, halftone, foil and more. Artwork is cut to the garment panel, bends over the folds and carries the fabric texture.

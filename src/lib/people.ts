@@ -4,8 +4,8 @@ import { fitOf, shapeOf } from './garments.ts';
 import { armsOf, regionOf } from './stitch.ts';
 import type { Design, Family, Layer, Side, View } from './types.ts';
 
-const files = import.meta.glob('../photos/*.{jpg,png}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const url = (n: string) => files[`../photos/${n}`];
+const files = import.meta.glob('../photos/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const url = (n: string) => files[`../photos/${n}.webp`];
 export interface Scene { id: string; w: number; h: number; cx: number; neck: number; ppi: number; /** Middle of each sleeve in the photo, right-hand side then left-hand side of the picture: x, y, turn. */ sleeve?: [number, number, number]; other?: [number, number, number]; set: string; /** Close-ups: where the usual spot for art lands, and how far it is turned. */ at?: [number, number, number] }
 const S = { w: 1300, h: 1138, cx: 650, neck: 138, ppi: 47, set: 'studio' };
 const SC: Record<string, Scene> = {
@@ -37,8 +37,11 @@ export interface Shot { scene: Scene; pieces: Scene[]; note?: string; /** Set on
 const N = { w: 1300, h: 1138, cx: 650, neck: 0, set: 'near' }, close = (id: string, ppi: number, at: [number, number, number], left = true): Scene & { left: boolean } => ({ ...N, id: 'near-' + id, ppi, at, left });
 const ARMS = { tee: close('tee-sleeve', 70, [526, 442, 14]), long: close('long-sleeve', 52, [378, 440, -8], false), hood: close('hood-sleeve', 41, [807, 473, 12]), jacket: close('jacket-sleeve', 74, [311, 525, -2], false) };
 const ARM_OF: Partial<Record<Family, keyof typeof ARMS>> = { tee: 'tee', croptee: 'tee', polo: 'tee', jersey: 'tee', dress: 'tee', longsleeve: 'long', crewneck: 'long', hoodie: 'hood', ziphoodie: 'hood', jacket: 'jacket', varsity: 'jacket' };
-const NECK = close('neck', 115, [613, 617, 0]), HEMS = { tee: close('hem', 80, [878, 602, -8]), long: close('hem-long', 96, [1044, 615, -5]), rib: close('hem-rib', 96, [1044, 700, -5]) };
-const HEM_OF: Partial<Record<Family, keyof typeof HEMS>> = { tee: 'tee', croptee: 'tee', tank: 'tee', polo: 'tee', jersey: 'tee', longsleeve: 'long', crewneck: 'rib', hoodie: 'rib', ziphoodie: 'rib', jacket: 'rib', varsity: 'rib' };
+const NECKS = { crew: close('neck', 115, [613, 617, 0]), collar: close('collar', 119, [649, 470, 0]), vee: close('vee', 103, [617, 580, 0]), scoop: close('scoop', 103, [617, 580, 0]), stand: close('stand', 103, [632, 385, 0]) };
+const NECK_OF: Partial<Record<Family, keyof typeof NECKS>> = { polo: 'collar', jersey: 'vee', tank: 'scoop', bra: 'scoop', dress: 'scoop', jacket: 'stand', varsity: 'stand' };
+const HEMS = { cap: close('cap', 130, [885, 409, -10]), beanie: close('beanie', 148, [735, 900, 6]), bag: close('bag', 150, [815, 795, 0]), tote: close('tote', 75, [873, 763, 0]), pants: close('pants', 103, [717, 396, -8]), shorts: close('shorts', 92, [449, 662, 0]), leggings: close('leggings', 44, [930, 420, 0]), fringe: close('fringe', 68, [836, 774, 0]), band: close('band', 96, [1044, 700, -5]), tee: close('hem', 80, [878, 602, -8]), long: close('hem-long', 96, [1044, 615, -5]), rib: close('hem-rib', 96, [1044, 700, -5]) };
+const HEM_OF: Partial<Record<Family, keyof typeof HEMS>> = { tee: 'tee', croptee: 'tee', tank: 'tee', polo: 'tee', jersey: 'tee', longsleeve: 'long', crewneck: 'rib', hoodie: 'rib', ziphoodie: 'rib', jacket: 'rib', varsity: 'rib', bra: 'band', dress: 'fringe', skirt: 'fringe', cap: 'cap', beanie: 'beanie', bag: 'bag', tote: 'tote', pants: 'pants', shorts: 'shorts', leggings: 'leggings' };
+const HEM_NOTE: Partial<Record<Family, string>> = { dress: 'Shown on a fringed hem.', skirt: 'Shown on a fringed hem. Your tag is sewn higher, near the waistband.', cap: 'The side of the cap, where a tag usually goes.' };
 const mirrored = (s: Scene): Scene => ({ ...s, id: s.id + '~', at: [s.w - s.at![0], s.at![1], -s.at![2]] });
 const within = ([x, y]: Pt, ps: Pt[][]) => ps.some((p) => { let on = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) on = !on; return on; });
 /** The real photo for a close-up, or null when there is no such photo. */
@@ -48,15 +51,16 @@ export function nearShot(d: Design, view: View): Shot | null {
   const owner = (p: Pt) => { let o = 0; ps.forEach((q, i) => { if (within(p, regionOf(q, fit))) o = i + 1; }); return o; };
   if (view === 'neck') {
     if (!sh.tags.neck || fit.kind !== 'upper') return null; const b = owner([500, fit.neck + 40]);
-    return { scene: NECK, pieces: [], near: { view, body: 0, sleeve: 0 }, note: [d.family, fam(b)].every((f) => ['tee', 'croptee', 'longsleeve', 'crewneck'].includes(f)) && !ps.some((p) => p.kind === 'hood') ? undefined : 'Shown on a crew neck, so you can see the label. Your neckline is a different shape.' };
+    const f = fam(b), hood = ps.some((p) => p.kind === 'hood') || f === 'hoodie' || f === 'ziphoodie', k = hood ? 'crew' : NECK_OF[f] || 'crew';
+    return { scene: NECKS[k], pieces: [], near: { view, body: 0, sleeve: 0 }, note: hood ? 'Shown on a crew neck, so you can see the label. Your neckline is a different shape.' : f === 'polo' ? 'Shown on a button-down collar.' : f === 'varsity' ? 'Shown on a zip bomber collar.' : undefined };
   }
-  if (view === 'hem') { const t = sh.tags.hem; if (!t || fit.kind !== 'upper') return null; const k = HEM_OF[fam(owner([t.x, t.y]))]; return k ? { scene: HEMS[k], pieces: [], near: { view, body: 0, sleeve: 0 } } : null; }
+  if (view === 'hem') { const t = sh.tags.hem; if (!t) return null; const f = fam(owner([t.x, t.y])), k = HEM_OF[f]; return k ? { scene: HEMS[k], pieces: [], near: { view, body: 0, sleeve: 0 }, note: HEM_NOTE[f] } : null; }
   const right = view === 'sleeveL', m = right ? 1 : -1; let a = 0; ps.forEach((p, i) => { if (p.kind !== 'under' && p.kind !== 'hood' && armsOf(p, fit, 'front')[right ? 'R' : 'L']) a = i + 1; });
   const k = ARM_OF[fam(a)], b = owner([500 + m * fit.bw * 0.7, fit.ay + 60]); if (!k || !sh.spots.sleeve) return null; const s = ARMS[k];
   return { scene: s.left === right ? s : mirrored(s), pieces: [], near: { view, body: b, sleeve: a }, note: fam(a) === 'varsity' ? 'Shown on a bomber sleeve.' : undefined };
 }
 /** Whether a close-up shows this piece of art. */
-export const inNear = (v: View, l: Pick<Layer, 'zone' | 'x'>) => (v === 'sleeveL' || v === 'sleeveR' ? l.zone === 'sleeves' && l.x > 500 === (v === 'sleeveL') : v === 'neck' ? l.zone === 'neck' || l.zone === 'body' : l.zone === 'body');
+export const inNear = (v: View, l: Pick<Layer, 'zone' | 'x'>, f?: Family) => f === 'cap' ? l.x > 600 : (v === 'sleeveL' || v === 'sleeveR' ? l.zone === 'sleeves' && l.x > 500 === (v === 'sleeveL') : v === 'neck' ? l.zone === 'neck' || l.zone === 'body' : l.zone === 'body' || l.zone === 'all');
 export function placeNear({ scene: c, near }: Shot, d: Design): Place {
   const sh = shapeOf(d.family, 'front'), v = near!.view, q = v === 'neck' || v === 'hem' ? sh.tags[v]! : sh.spots.sleeve, [x, y, rot] = c.at!; return { x, y, rot, s: c.ppi / sh.perInch, gx: v === 'sleeveR' ? 1000 - q.x : q.x, gy: q.y };
 }
@@ -108,7 +112,7 @@ const img = async (n: string) => { const i = new Image(); i.src = url(n); await 
 let tell = () => {}; export const onPhoto = (f: () => void) => { tell = f; };
 async function load(id: string) {
   const flip = id.endsWith('~'), n = flip ? id.slice(0, -1) : id, turn = (i: HTMLImageElement) => { if (!flip) return i; const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = i.naturalWidth; c.height = i.naturalHeight; g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(i, 0, 0); return c; };
-  const [photo, shade, mask] = (await Promise.all([img(n + '.jpg'), img(n + '-shade.jpg'), img(n + '-mask.png')])).map(turn);
+  const [photo, shade, mask] = (await Promise.all([img(n), img(n + '-shade'), img(n + '-mask')])).map(turn);
   const w = mask instanceof HTMLImageElement ? mask.naturalWidth : mask.width, h = mask instanceof HTMLImageElement ? mask.naturalHeight : mask.height, mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const c = mk(), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(mask, 0, 0); const d = g.getImageData(0, 0, w, h).data, zones = {} as Loaded['zones'];
   for (const [k, v] of [['body', 0], ['sleeve', 85], ['trim', 170], ['bottoms', 255]] as [ZoneKey, number][]) { const z = mk(), zg = z.getContext('2d')!, o = zg.createImageData(w, h); for (let i = 0; i < d.length; i += 4) if (d[i + 1] && Math.abs(d[i + 2] - v) < 40) { o.data[i] = o.data[i + 1] = o.data[i + 2] = 255; o.data[i + 3] = d[i + 1]; } zg.putImageData(o, 0, 0); zones[k] = z; }

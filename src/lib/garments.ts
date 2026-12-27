@@ -298,7 +298,7 @@ function accessory(f: Family, side: Side): Shape {
     }
     spot(420, 2.6, 3.2, 650);
   }
-  const t = ({ cap: [690, 580], beanie: [712, 800], tote: [752, 880], bag: [690, 900] } as Partial<Record<Family, [number, number]>>)[f]; if (t) s.tags.hem = { x: t[0], y: t[1], zone: f === 'bag' ? 'all' : 'body' }; if (f === 'cap') { s.collar = { y: 252, name: 'top button' }; s.hem = { y: 598, name: 'brim seam' }; }
+  const t = ({ cap: [690, 580], beanie: [712, 800], tote: [752, 880], bag: [690, 900] } as Partial<Record<Family, [number, number]>>)[f]; if (t) { s.tags.hem = { x: t[0], y: t[1], zone: f === 'bag' ? 'all' : 'body' }; s.crops.hem = [t[0] - 190, t[1] - 160, 300, 220]; } if (f === 'cap') { s.collar = { y: 252, name: 'top button' }; s.hem = { y: 598, name: 'brim seam' }; }
   s.tags.patch = { x: s.spots.center.x, y: s.spots.center.y, zone: 'body' }; return s;
 }
 

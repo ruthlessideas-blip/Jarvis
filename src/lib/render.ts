@@ -367,7 +367,7 @@ export function render(target: HTMLCanvasElement, d: Design, side: Side, ctx: Ct
   const { w, h } = comp, frame = photo ? null : frameOf(d, side, o.view), dec = cv(w, h), sur = cv(w, h), dg = g2(dec), sg = g2(sur); sg.fillStyle = 'rgb(128,0,255)'; sg.fillRect(0, 0, w, h);
   const s = shapeOf(d.family, side), tmp = comp.zones || d.layers.some((l) => l.zone === 'neck') ? cv(w, h) : null, tg0 = tmp && g2(tmp);
   for (const l of d.layers) {
-    if (l.side !== side || l.hidden || (shot?.near ? !inNear(shot.near.view, l) : l.zone === 'neck' && (sc || photo))) continue;
+    if (l.side !== side || l.hidden || (shot?.near ? !inNear(shot.near.view, l, d.family) : l.zone === 'neck' && (sc || photo))) continue;
     const pl: Place = frame ? frame.place(l) : { x: 0, y: 0, s: 1, rot: 0, gx: 0, gy: 0 }, st = styleLayer(l, d, ctx, k * pl.s, !!o.fast); if (!st) continue;
     const z = (l.w * k * pl.s) / (st.w - PAD * 2);
     const place = (g: CanvasRenderingContext2D) => { g.scale(k, k); g.translate(pl.x, pl.y); g.rotate((pl.rot * Math.PI) / 180); g.scale(pl.s, pl.s); g.translate((l.x - pl.gx) * (pl.kx ?? 1), l.y - pl.gy); g.rotate((l.rot * Math.PI) / 180); g.scale(z / (k * pl.s), z / (k * pl.s)); g.imageSmoothingQuality = 'high'; };

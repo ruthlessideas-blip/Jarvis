@@ -16,7 +16,7 @@ export function Stage({ d: d0, view, ctx, sel, onSel, onAdd, onTag, area, alert 
   useLayoutEffect(() => { const f = requestAnimationFrame(() => draw(true)); clearTimeout(settle.current); if (!drag.current) settle.current = window.setTimeout(() => draw(false), 60); return () => cancelAnimationFrame(f); });
   useEffect(() => () => gesture(false), []);
   useEffect(() => { const r = () => draw(false); document.fonts?.addEventListener('loadingdone', r); return () => document.fonts?.removeEventListener('loadingdone', r); });
-  const f = frameOf(d, side, real ? view : side), W = f.w, H = f.h, seen = (q: Layer) => q.side === side && !q.hidden && (f.near ? inNear(view, q) : !(q.zone === 'neck' && (f.person || (d.photoId && side === 'front'))));
+  const f = frameOf(d, side, real ? view : side), W = f.w, H = f.h, seen = (q: Layer) => q.side === side && !q.hidden && (f.near ? inNear(view, q, d.family) : !(q.zone === 'neck' && (f.person || (d.photoId && side === 'front'))));
   const l = d.layers.find((x) => x.id === sel && seen(x)), pi = ppi(d, side);
   // A close-up is the whole picture made larger and slid so the part in question fills the frame.
   const vw = viewOf(d, side), cr = crop && [crop[0] * vw.k + vw.x, crop[1] * vw.k + vw.y, crop[2] * vw.k, crop[3] * vw.k], zoom = cr ? Math.min(W / cr[2], H / cr[3]) : 1, slide = cr ? { width: `${zoom * 100}%`, height: `${zoom * 100}%`, left: `${50 - ((cr[0] + cr[2] / 2) / W) * zoom * 100}%`, top: `${50 - ((cr[1] + cr[3] / 2) / H) * zoom * 100}%` } : undefined;

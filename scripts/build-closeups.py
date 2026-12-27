@@ -4,7 +4,7 @@ Sources and licenses: docs/photo-credits.md. Shares its image tools with build-p
 """
 import os, sys
 here = os.path.dirname(os.path.abspath(__file__)); exec(open(f'{here}/build-photos.py').read().split('plate = {}')[0])
-W, H = 1300, 1138; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); R = {}
+ONLY = os.environ.get('ONLY', '').split(',') if os.environ.get('ONLY') else []; W, H = 1300, 1138; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); R = {}
 def shot(src, x0, y0, w):
     """Crop a frame `w` source pixels wide. Returns the picture, the network's cloth map, and source-to-frame points."""
     im = load(src); k = W/w; big = im
@@ -64,6 +64,75 @@ B = 5000/1800; up5 = lambda pts: [(x*B, y*B) for x, y in pts]
 im, I, M, T = shot('mens-tunic-in-grey', 1000, 620, 2100); A = tidy(net_mask(im, M)(I)*(1-np.clip(skin(I)*1.6-.3, 0, 1))); c = P['long-front']; Z = np.where(poly((H, W), [(-9, -900)]+T(up5(c['L']))+[(-9, 2400)], 0) > .5, 85, 0); L = lum(I); s = np.power(np.maximum(L, .004)/np.percentile(L[A > .95], 62), .45); s = cv2.fastNlMeansDenoising(np.clip(s*127, 0, 255).astype(np.uint8), None, 22, 5, 21).astype(np.float32)/127; keep('near-long-sleeve', I, s, A, Z, soft=.5)
 im, I, M, T = shot('black-jacket-for-men', 620, 600, 2300); c = P['bomber-front']; A = tidy(net_mask(im, M)(I)*(1-np.clip(skin(I)*1.6-.3, 0, 1))); A = A*(1-poly((H, W), T(up5(c['keep'])), .8)) if 'keep' in c else A; Z = np.where(poly((H, W), [(-9, -900)]+T(up5(c['L']))+[(-9, 2400)], 0) > .5, 85, 0); keep('near-jacket-sleeve', I, lum(I), A, Z, c['ref'], c['gamma']*.7, .6)
 
+# ---------- the rest of the wardrobe ----------
+G = lambda x0, y0, s: (lambda pts: [(x0+x*s, y0+y*s) for x, y in pts])
+def edge(I, A, r=4, lo=.3, hi=.4): return np.clip((guided(lum(I), A, r, 1.5e-4)-lo)/hi, 0, 1)
+def patch(L, m, dx, dy=0, r=5):
+    """Paint a badge out: smooth light from around it, plus the weave from (dx, dy) away."""
+    b = gb(cv2.dilate(m.astype(np.uint8), np.ones((9, 9))).astype(np.float32), 3); f = fill(L, b < .02); g = L-gb(L, r); return L*(1-b)+(f+np.roll(g, (dy, dx), (0, 1)))*b
+
+# Shirt collar, held flat, so the inside of the neck shows.
+im, I, M, T = shot('person-holds-up-an-orange-dress-shirt', 1960, 320, 1560); hs = cv2.cvtColor(I, cv2.COLOR_BGR2HSV); q = G(1700, 250, 2.444)
+A = tidy(edge(I, gb(((hs[..., 1] > .55) & ((hs[..., 0] < 42) | (hs[..., 0] > 340)) & (hs[..., 2] > .045)).astype(np.float32), 1), 3), 900)
+top = [(245,62),(300,54),(350,68),(400,82),(500,78),(610,68)]; Z = np.zeros((H, W), np.uint8)
+Z[poly((H, W), T(q([(205,95),(140,140),(133,185),(165,290),(200,380),(262,560),(282,570),(330,522),(418,455),(470,520),(545,587),(560,580),(600,480),(660,340),(727,200),(690,150),(640,85)]+top[::-1])), 0) > .5] = 170
+Z[poly((H, W), T(q([(249,195),(330,207),(430,212),(520,210),(597,204),(570,300),(520,368),(440,435),(422,452),(400,435),(340,380),(285,310)])), 0) > .5] = 255; keep('near-collar', I, I[..., 2]*.85+lum(I)*.15, A, Z, 66, .62, .62)
+
+# V neck and scoop neck: the crew neck above, with its front pulled down.
+im = load('blue-t-shirt'); x0, y0, w = 2110, 480, 960; k = W/w; M = np.array([[k, 0, -x0*k], [0, k, -y0*k]], np.float32); I0 = np.clip(warp(cv2.remap(im, np.tile(np.arange(w0, dtype=np.float32), (h0, 1)), np.tile(my, (1, w0)), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), M, (W, H)), 0, 1); I0 = np.clip(I0+(I0-gb(I0, 2.2))*.5, 0, 1)
+r0 = np.array(sorted(N(rim))); xs = np.arange(W, dtype=np.float32); lx, rx = r0[0, 0], r0[-1, 0]; ry = gb(np.interp(xs, r0[:, 0], r0[:, 1]).astype(np.float32)[None], 9)[0]; mid = (lx+rx)/2; u = np.clip(np.abs(xs-mid)/((rx-lx)/2), 0, 1); band = 122*k/1.51/1.4*1.51
+yt = np.interp(xs, *np.array(sorted(N(tape))).T)
+for name, vee in (('near-vee', True), ('near-scoop', False)):
+    new = ry+(185*(1-u)**1.25 if vee else 150*(1-u**2)); new = gb(new[None].astype(np.float32), 2.5 if vee else 8)[0]; d = new-ry; d = np.where((xs < lx) | (xs > rx), 0, d); d = gb(d[None].astype(np.float32), 5)[0]; slope = gb(np.abs(np.gradient(gb(new[None], 12)[0]))[None].astype(np.float32), 25)[0]; f = np.clip(np.sqrt(1+slope**2), 1, 1.35 if vee else 1.0001)
+    b0 = np.minimum(yt+22, ry-6)[None]; n1 = (ry+d)[None]; t = np.clip((yy-b0)/np.maximum(n1-b0, 1), 0, 1); my2 = np.where(yy <= b0, yy, np.where(yy < n1, b0+t*(ry[None]-b0), ry[None]+np.minimum(yy-n1, band*f[None])/f[None]+np.maximum(yy-n1-band*f[None], 0))); my2 = gb(my2.astype(np.float32), 1.5)
+    I = np.clip(cv2.remap(I0, xx, my2, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), 0, 1); hs = cv2.cvtColor(I, cv2.COLOR_BGR2HSV); A = tidy(np.clip((guided(I[..., 0], gb(((hs[..., 0] > 190) & (hs[..., 0] < 250) & (hs[..., 1] > .22)).astype(np.float32), 1.6), 5, 2e-4)-.3)/.4, 0, 1))
+    Z0 = np.zeros((H, W), np.uint8); inner = poly((H, W), curve(N([(278,300)]+rim+[(1118,300)])), 0) > .5; Z0[poly((H, W), curve(N([(170,400)]+out+[(1210,400)])), 0) > .5] = 170; Z0[inner] = 170; Z0[inner & (poly((H, W), N(tape)+N([(1085,1100),(300,1100)]), 0) > .5)] = 255; Z = cv2.remap(Z0, xx, my2, cv2.INTER_NEAREST)
+    L = lum(I); flat = gb((Z != 170).astype(np.float32), 2); L = L*(1-flat*.75)+gb(L, 2.4)*flat*.75; keep(name, clean(I, A, (hs[..., 0] > 90) & (hs[..., 0] < 260) & (hs[..., 1] > .18)), L, A, Z, 58, .75, calm=2.6)
+
+# Zip jacket collar. The person's neck is taken out and the inside of the collar and back is drawn in.
+x0, y0, w = 1650, -170, 1640; k = W/w; im, I, M, T = shot('black-jacket-for-men', x0, y0, w); q = G(1700, 0, 1.889); c = P['bomber-front']
+jx = G(1850, 0, 1.2217); hole = poly((H, W), T(jx([(112,3),(150,58),(195,103),(250,178),(300,244),(345,304),(400,374),(432,414),(470,431),(505,442),(560,446),(592,430),(604,412),(660,354),(720,290),(800,205),(850,168),(873,150),(864,118),(869,62),(862,38),(845,30)])), .9); g = np.clip(warp(np.clip(1-cloth_prob(im)[0], 0, 1).astype(np.float32), M, (W, H)), 0, 1)
+A = np.clip((guided(lum(I), g, 5, 1.5e-4)-.25)/.5, 0, 1); A[yy < T([(0, 6)])[0][1]] = 0; X0, X1 = T([(1985, 0)])[0][0], T([(2908, 0)])[0][0]; tilt = np.clip((xx-X0)/(X1-X0), 0, 1); sag = lambda y, a: T([(0, y)])[0][1]+tilt*36+a*(1-np.abs(2*tilt-1)**2.2); t1, t2 = sag(4, 30), sag(150, 46); ins = np.where(yy > t1, hole, 0); wall = cv2.cvtColor(I, cv2.COLOR_BGR2HSV); over = (xx > X0+4) & (xx < X1-3) & (yy < t1); A[over] = 0; gone = cv2.dilate((over | (hole > .02) | (yy < T([(0, 10)])[0][1])).astype(np.uint8), np.ones((13, 13))) > 0; I = np.where((over | (hole > .02) | (yy < T([(0, 10)])[0][1]))[..., None], fill(I, (A < .02) & ~gone & (g < .02) & (wall[..., 1] < .3)), I)
+tone = np.percentile(lum(I)[A > .95], 58); weave = lum(I)[820:1100, 90:420]; weave = np.vstack([weave, weave[::-1]]); weave = np.tile(np.hstack([weave, weave[:, ::-1]]), (3, 2))[:H, :W]; weave = weave/np.maximum(gb(weave, 40), .02)
+rib_ = 1+.13*np.tanh(1.6*np.sin(xx/7.2*6.283/1.35)); L2 = np.where(yy < t2, tone*1.0*rib_*(.75+.5*np.clip((yy-t1)/(t2-t1), 0, 1)), tone*np.clip(1.05-.55*(yy-t2)/(T([(0, 560)])[0][1]-t2), .4, 1.1)*np.clip(weave, .75, 1.35)); L2 = L2*(1-.55*np.exp(-((yy-t2)/5)**2)); near_ = cv2.distanceTransform((ins > .5).astype(np.uint8), cv2.DIST_L2, 5); L2 = L2*(1-.5*np.exp(-near_/26)*(yy > t1+30)); L = gb(lum(I)*(1-ins)+L2*ins, .6); A = np.maximum(A, ins)
+kp = poly((H, W), T([(a*B, b*B) for a, b in c['keep']]), .8)*(1-(ins > .5)); A = A*(1-kp); Z = np.zeros((H, W), np.uint8); Z[poly((H, W), T([(a*B, b*B) for a, b in c['collar']]), 0) > .5] = 170; Z[ins > .5] = np.where(yy < t2, 170, 255)[ins > .5]; keep('near-stand', I, L, tidy(A, 400), Z, 58, .55, .75)
+
+# Side of a cap. Two sewn badges are painted out.
+im, I, M, T = shot('tan-cap', 2000, 0, 2350); q = G(1500, 0, 3.927); crown = [(229,298),(226,230),(231,160),(248,108),(283,62),(334,24),(386,4),(430,-3),(500,-3),(531,2),(574,14),(603,30),(629,58),(647,90),(664,125),(674,157),(684,183),(686,204),(644,203),(603,207),(569,217),(516,229),(400,262),(300,296)]; brim = [(235,296),(302,294),(250,335),(190,375),(150,392),(129,391),(180,345)]
+C1, C2 = poly((H, W), T(q(crown)), 1), poly((H, W), T(q(brim)), 1); A = edge(I, np.clip(C1+C2, 0, 1), 6, .25, .5)*np.clip(gb(cv2.dilate(((C1+C2) > .5).astype(np.uint8), np.ones((9, 9))).astype(np.float32), 1.5), 0, 1); L = lum(I)
+for box_, dx in (([(310,198),(368,198),(370,250),(312,250)], 210), ([(638,130),(690,130),(690,176),(638,176)], -170)): L = patch(L, (poly((H, W), T(q(box_)), 0) > .5) & (A > .9), dx)
+Z = np.where(C2 > .5, 85, 0).astype(np.uint8); keep('near-cap', I, L, A, Z, 60, 1.0, .9)
+
+# Lower corner of a backpack.
+im, I, M, T = shot('backpack-in-black', 2150, 1560, 1900); q = G(1900, 1500, 2.444); v = lum(I); A = tidy(edge(I, gb((v < .5).astype(np.float32), 1), 3)*poly((H, W), T(q([(-900,-300),(826,-300),(826,560),(760,612),(700,632),(500,632),(-900,615)])), 2), 60000); Z = np.zeros((H, W), np.uint8); Z[poly((H, W), T(q([(-900,200),(600,200),(664,215),(658,545),(300,566),(-900,540)])), 0) > .5] = 85; keep('near-bag', I, v, A, Z, 60, .62, .8)
+
+# Knit beanie.
+im, I, M, T = shot('grey-beanie', 430, 14, 430); q = G(300, 0, .6667); hat = [(400,5),(300,30),(200,90),(130,180),(95,280),(90,350),(95,410),(75,480),(75,560),(80,610),(110,655),(130,640),(170,592),(230,567),(320,547),(430,545),(560,556),(650,586),(720,622),(770,662),(800,660),(830,600),(832,540),(806,480),(797,440),(792,330),(765,230),(700,130),(620,50),(540,6),(460,0)]
+A = edge(I, poly((H, W), curve(T(q(hat))), 2), 9, .2, .6)*poly((H, W), curve(T(G(-3, -3, 1.005)(q(hat)))), 3); fold_ = [(60,470),(130,385),(210,352),(330,338),(450,350),(560,388),(640,425),(720,470),(860,520),(860,900),(60,900)]; Z = np.where(poly((H, W), T(q(fold_)), 0) > .5, 170, 0); I = np.clip(I+(I-gb(I, 3))*.6, 0, 1); keep('near-beanie', I, lum(I), A, Z, 60, 1.1, .85)
+
+# Sweatpants, sitting, with the hoodie above left as it is.
+im, I, M, T = shot('matching-hoodie-and-sweatpants', 1750, 3380, 1600); q = G(300, 3000, 3.333); A = tidy(net_mask(im, M)(I)*poly((H, W), T(q([(330,214),(400,214),(500,196),(600,176),(700,156),(780,150),(860,170),(1000,240),(1000,700),(330,700)])), 1.2)); A = np.maximum(A, poly((H, W), T(q([(330,232),(400,230),(500,212),(600,192),(700,172),(775,167),(840,197),(890,227),(1000,300),(1000,700),(725,700),(655,590),(605,485),(540,448),(430,428),(330,424)])), 2)); A *= 1-poly((H, W), T(q([(330,434),(420,438),(500,436),(560,452),(610,478),(640,520),(650,640),(330,640)])), 1.2); L = lum(I); s = np.maximum(L, .004); s = cv2.fastNlMeansDenoising(np.clip(s*230, 0, 255).astype(np.uint8), None, 9, 5, 15).astype(np.float32)/230; keep('near-pants', I, s, A, np.zeros((H, W)), 60, 1.25, .8)
+
+# Shorts.
+im, I, M, T = shot('teal-shorts', 1180, 2860, 1100); hs = cv2.cvtColor(I, cv2.COLOR_BGR2HSV); A = tidy(edge(I, gb(((hs[..., 0] > 150) & (hs[..., 0] < 205) & (hs[..., 1] > .45)).astype(np.float32), 1), 3)); keep('near-shorts', clean(I, A, (hs[..., 0] > 140) & (hs[..., 0] < 215) & (hs[..., 1] > .2)), I[..., 1]*.8+I[..., 0]*.2, A, np.zeros((H, W)), 60, 1.05)
+
+# Leggings, turned upright.
+im = load('grey-leggings'); a = np.deg2rad(-57); k = W/345; cx, cy = 512, 598; M = np.array([[k*np.cos(a), -k*np.sin(a), 0], [k*np.sin(a), k*np.cos(a), 0]], np.float32); M[:, 2] = np.array([W*.5, H*.5])-M[:, :2] @ [cx, cy]; I = np.clip(warp(im, M, (W, H)), 0, 1); hs = cv2.cvtColor(I, cv2.COLOR_BGR2HSV); v = lum(I); A = tidy(edge(I, gb(((v > .085) & (hs[..., 1] < .36) & (v < .75) & (xx > 380) & (xx < 1130)).astype(np.float32), 2), 7, .25, .5), 30000); A[yy < 205] = 0; v = patch(v, (poly((H, W), [(1010,250),(1105,250),(1105,400),(1010,400)], 0) > .5) & (A > .9), 0, 170); mat = gb(((hs[..., 0] > 140) & (hs[..., 0] < 215) & (hs[..., 1] > .3) & (yy > 180)).astype(np.float32), 6); A = np.clip((gb(A, 5)-.42)/.16, 0, 1); purple = gb(((hs[..., 1] > .45) & (hs[..., 0] > 245) & (hs[..., 0] < 325) & (v > .06) & (yy < 235)).astype(np.float32), 2); fg = np.maximum(np.maximum(A, np.clip(purple*2-.4, 0, 1)), poly((H, W), [(528,150),(700,140),(1010,70),(1062,120),(1078,238),(800,236),(520,222)], 2)); wall_ = np.full((H, W, 3), (.83, .82, .81), np.float32)*(1.02-.10*(yy/H)-.10*np.abs(xx/W-.5))[..., None]; I = wall_*(1-.28*gb(np.roll(fg, 34, 1), 34)[..., None])*(1-fg[..., None])+I*fg[..., None]; knit = 1+.05*np.sin(xx/3.1*2)*np.sin(yy/4.3*2)+.03*gb(np.random.default_rng(4).standard_normal((H, W)).astype(np.float32), 1)*3; keep('near-leggings', I, gb(v, 1.5)*knit, A, np.zeros((H, W)), 60, .8, .9)
+
+# Fringed hem, for dresses and skirts.
+im, I, M, T = shot('white-dress-and-tattoo', 900, 1350, 2100); hs = cv2.cvtColor(I, cv2.COLOR_BGR2HSV); v = lum(I); q = G(200, 900, 3.222); A = edge(I, gb(((v > .2) & (hs[..., 1] < .24+.2*((yy > 800) & (xx < 480)))).astype(np.float32), .8), 2)*poly((H, W), T(q([(100,-50),(560,-50),(700,300),(790,420),(835,560),(880,660),(860,760),(100,760)])), 1.5)
+A[(poly((H, W), T(q([(590,60),(700,150),(780,290),(880,300),(850,440),(700,400),(600,330)])), 0) > .5) & (hs[..., 1] > .13)] = 0; n_, lab, st, _ = cv2.connectedComponentsWithStats((A > .4).astype(np.uint8)); A[np.isin(lab, [i for i in range(1, n_) if st[i, 4] < 4000])] = 0; keep('near-fringe', I, v, A, np.zeros((H, W)), 60, 1.3)
+
+# Corner of a cotton tote: cloth from the dress photo, on the wall and table of the backpack photo.
+_, I, M, _ = shot('backpack-in-black', 3970, 1945, 1030); cl = lum(load('white-dress-and-tattoo')[950:2450, 1330:2080]); cl = cv2.resize(cl, (1020, 2040), interpolation=cv2.INTER_CUBIC)[300:300+H]; cl = np.pad(cl, ((0, 0), (0, W-1020)), 'edge'); right = lambda y: 960+14*np.sin(y/330)-.03*(H-y); by = lambda x: 985-10*np.cos(x/300)
+pts = [(-20, -20)]+[(right(y), y) for y in range(-20, 960, 30)]+[(948, 975), (925, by(925))]+[(x, by(x)) for x in range(900, -40, -30)]; A = poly((H, W), pts, 1.1); m = A > .5; dist = cv2.distanceTransform(np.pad(m, ((1, 0), (1, 0)), 'edge').astype(np.uint8), cv2.DIST_L2, 5)[1:, 1:]
+S = cl/np.maximum(gb(cl, 160), .05); S = 1+(S-1)*1.5; S *= 1-.42*np.exp(-dist/9)-.12*np.exp(-dist/60); st_ = np.exp(-((dist-30)/2.4)**2); S *= 1-st_*(.28+.2*np.sign(np.sin((xx+yy)/5.5))); S *= 1+.06*np.exp(-((dist-20)/8)**2); S *= 1.04-.16*(yy/H)**2+.05*np.sin(xx/210+yy/500)
+sh = gb(poly((H, W), [(x+34, y+22) for x, y in pts], 0), 30)*.42; fl = gb(poly((H, W), [(-20, 975), (960, 975), (1010, 1020), (-20, 1030)], 0), 10)*.5; I = I*(1-np.clip(np.maximum(sh, fl), 0, .7))[..., None]; R['near-tote'] = dict(photo=I, S=np.clip(S, .05, 2).astype(np.float32), A=A, Z=np.zeros((H, W), np.uint8))
+
+# Ribbed band on its own, for cropped tops with no jeans below.
+r = R['near-hem-rib']; bd = np.full((H, W, 3), (.80, .79, .78), np.float32)*(1.03-.12*(yy/H)[..., None]); sh = gb(np.roll(r['A'], (26, 10), (0, 1)), 20)*.4; R['near-band'] = dict(r, A=(lambda a: a*(cv2.dilate((a > .5).astype(np.uint8), np.ones((7, 7))) > 0)*(yy < 1000))(tidy(r['A'])), photo=bd*(1-sh)[..., None])
+
+if ONLY: R = {n: r for n, r in R.items() if n in ONLY}
 for n, r in R.items(): save(n, r['photo'], r['S'], r['A'], r['Z'], 74)
 if len(sys.argv) > 4:
     def dye(r, *cs):

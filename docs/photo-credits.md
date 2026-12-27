@@ -1,8 +1,8 @@
 # Photo credits
 
-All photographs come from [Burst by Shopify](https://burst.shopify.com) under its "some rights reserved" license: free for commercial and noncommercial use, and may be changed. They may not be sold as photo files, gathered into a competing stock library, or credited to someone else. Read the current license before reusing the files outside this app.
+Unless the table says otherwise, photographs come from [Burst by Shopify](https://burst.shopify.com) under its "some rights reserved" license: free for commercial and noncommercial use, and may be changed. They may not be sold as photo files, gathered into a competing stock library, or credited to someone else. Read the current license before reusing the files outside this app.
 
-| Files in `src/photos` | Burst photo |
+| Files in `src/photos` | Photo |
 |---|---|
 | tee-front | simple-beige-mens-shirt |
 | tee-back | menswear-beige-t-shirt |
@@ -20,7 +20,21 @@ All photographs come from [Burst by Shopify](https://burst.shopify.com) under it
 | near-jacket-sleeve | black-jacket-for-men |
 | near-neck | blue-t-shirt, with the opening stretched slightly |
 | near-hem, near-hem-long, near-hem-rib | white-t-shirt-detail, with its patch removed. The rib band is drawn |
+| near-collar | person-holds-up-an-orange-dress-shirt |
+| near-vee, near-scoop | blue-t-shirt, with the front of the neck reshaped |
+| near-stand | black-jacket-for-men, with the wearer's neck removed. The inside of the collar is drawn |
+| near-bag | backpack-in-black |
+| near-pants | matching-hoodie-and-sweatpants |
+| near-fringe | white-dress-and-tattoo |
+| near-tote | Built from two photos: cloth from white-dress-and-tattoo, wall and table from backpack-in-black. The shape and stitching are drawn |
+| near-band | white-t-shirt-detail. The rib band and backdrop are drawn |
+| near-cap (tan-cap) | [Nappy](https://nappy.co) photo z8ZXufcbGuwvVoMNyAqnG, free for commercial and personal use. Two sewn badges removed |
+| near-shorts (teal-shorts) | [Nappy](https://nappy.co) photo eW1qQueS0seuuLmJRgJ5l, same terms |
+| near-beanie (grey-beanie) | [PxHere](https://pxhere.com) photo 158800, listed there as CC0 |
+| near-leggings (grey-leggings) | [PxHere](https://pxhere.com), woman in a side plank, listed there as CC0. Turned upright on a new backdrop |
 
 **Edits.** Cropped so faces are mostly out of frame, studio backdrops and exposure matched, garment color removed. Only the clothing is recolored, printed on or joined. The people shown did not endorse any brand, so do not imply that they did.
 
 **Rebuild.** Download each photo at 2700 px wide from `https://burst.shopifycdn.com/photos/<name>.jpg?width=2700`, get `u2net_cloth_seg.onnx` from the rembg releases, then run `python scripts/build-photos.py <photos> <model> src/photos`. The close-ups need 5000 px copies and `scripts/build-closeups.py`, with the same arguments.
+
+For the Nappy and PxHere photos, save the full-size file under the name in brackets.

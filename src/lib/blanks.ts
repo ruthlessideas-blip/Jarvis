@@ -64,7 +64,7 @@ export const sideOf = (v: View): Side => (v === 'back' ? 'back' : 'front');
 export function cropOf(d: Measured, v: View): [number, number, number, number] | null {
   if (v === 'front' || v === 'back' || d.photoId) return null; const c = shapeOf(d.family, 'front').crops, k = c[v === 'neck' || v === 'hem' ? v : 'sleeve']; if (!k) return null; return v === 'sleeveR' ? [1000 - k[0] - k[2], k[1], k[2], k[3]] : k;
 }
-export const viewsFor = (d: Measured) => VIEWS.filter(([v]) => v === 'front' || v === 'back' || cropOf(d, v));
+export const viewsFor = (d: Measured) => VIEWS.filter(([v]) => v === 'front' || v === 'back' || cropOf(d, v)).map(([v, n]): [View, string] => [v, v === 'hem' && shapeOf(d.family, 'front').fit.kind === 'item' ? 'Tag' : n]);
 /** Named places for art in this view. On the right sleeve they are mirrored. */
 export function spotsIn(d: Measured, v: View) {
   const s = shapeOf(d.family, sideOf(v)).spots; if (v === 'neck' || v === 'hem') return {}; if (v === 'front' || v === 'back') return Object.fromEntries(Object.entries(s).filter(([, p]) => p.side === v)); return s.sleeve ? { sleeve: v === 'sleeveR' ? { ...s.sleeve, x: 1000 - s.sleeve.x } : s.sleeve } : {};
