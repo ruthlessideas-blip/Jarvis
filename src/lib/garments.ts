@@ -1,7 +1,7 @@
 // Garment construction. Every shape is drawn as real pattern panels in a 1000 x 1100 space,
 // so artwork can be cut to a panel, bend over its folds and stop at its seams.
 import type { Fit } from './stitch.ts';
-import type { Fabric, Family, Side, Zone } from './types.ts';
+import type { Fabric, Family, Side, TagAt, Zone } from './types.ts';
 
 export const W = 1000, H = 1100;
 export type Role = 'body' | 'sleeve' | 'trim' | 'inside';
@@ -12,6 +12,14 @@ export interface Shape {
   panels: Panel[]; seams: Path2D[]; stitches: Path2D[]; folds: Stroke[]; hardware: { path: Path2D; fill: string }[];
   perInch: number; top?: { y: number; name: string }; label?: { x: number; y: number };
   spots: Record<string, { side: Side; zone: Zone; x: number; y: number; w: number }>;
+  /** Seams a print shop measures from. */
+  collar: { y: number; name: string }; hem: { y: number; name: string };
+  /** Middle of the right-hand cuff, and the direction the sleeve runs. */
+  cuff?: { x: number; y: number; dx: number; dy: number; name: string };
+  pocket?: Path2D; pocketTop?: number; opens?: 'zip' | 'snap';
+  /** Close-ups, and where branded trims go. The sleeve one is the right-hand sleeve; the other side mirrors it. */
+  crops: Partial<Record<'sleeve' | 'neck' | 'hem', [number, number, number, number]>>;
+  tags: Partial<Record<TagAt, { x: number; y: number; zone: Zone }>>;
 }
 interface Upper {
   y0: number; nw: number; nd: number; sw: number; bw: number; ay: number; hw: number; hy: number;
@@ -55,7 +63,7 @@ function upper(o: Upper, side: Side): Shape {
   const { y0, nw, nd, sw, bw, ay, hw, hy } = o;
   const back = side === 'back';
   const sy = y0 + 42;
-  const s: Shape = { panels: [], seams: [], stitches: [], folds: [], hardware: [], fit: { kind: 'upper', y0, ay, hy, bw, hw, sw: o.sl ? sw : sw - 10, neck: 0, arms: !!(o.sl && o.cw), hood: o.neck === 'hood', box: [C - bw, y0, C + bw, hy] }, perInch: (2 * bw) / o.wIn, top: { y: y0, name: 'high shoulder point' }, spots: {} };
+  const s: Shape = { panels: [], seams: [], stitches: [], folds: [], hardware: [], fit: { kind: 'upper', y0, ay, hy, bw, hw, sw: o.sl ? sw : sw - 10, neck: 0, arms: !!(o.sl && o.cw), hood: o.neck === 'hood', box: [C - bw, y0, C + bw, hy] }, perInch: (2 * bw) / o.wIn, top: { y: y0, name: 'high shoulder point' }, spots: {}, collar: { y: y0, name: 'collar seam' }, hem: { y: hy, name: 'hem' }, crops: {}, tags: {} };
   const depth = back ? Math.min(26, nd) : nd;
   s.fit.neck = o.neck === 'hood' ? y0 + (back ? 92 : 112) : y0 + depth;
   const hemY = o.hem ? hy - o.hem : hy;
@@ -93,13 +101,15 @@ function upper(o: Upper, side: Side): Shape {
     }
     const arm = P(`M${C + sw - 26} ${sy - 8}Q${C + sw - 46} ${(sy + ay) / 2} ${C + bw - 4} ${ay}`);
     s.seams.push(arm, mirror(arm));
+    s.cuff = { x: (c1[0] + c2[0]) / 2, y: (c1[1] + c2[1]) / 2, dx: cos, dy: sin, name: o.cuff ? 'from the cuff edge' : 'from the sleeve hem' };
+    const xs = [C + sw - 40, c1[0], c2[0], C + bw - 4], ys = [sy - 20, c1[1], c2[1], ay]; s.crops.sleeve = [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) - Math.min(...xs) + 40, Math.max(...ys) - Math.min(...ys) + 40];
     s.spots.sleeve = { side: 'front', zone: 'sleeves', x: C + sw + cos * o.sl * (long ? 0.42 : 0.5) - sin * o.cw * 0.42, y: sy + sin * o.sl * (long ? 0.42 : 0.5) + cos * o.cw * 0.42, w: 3 };
   }
   const shoulderX = o.sl ? sw - 26 : sw, shoulderY = o.sl ? sy - 8 : sy;
   const pull = o.sl ? 46 : 20;
   // Inside back of the neck, visible from the front.
   if (!back && o.neck !== 'hood') {
-    s.panels.unshift({ path: P(`M${C - nw} ${y0}Q${C} ${y0 - 8} ${C + nw} ${y0}L${C + nw * 0.8} ${y0 + depth}Q${C} ${y0 + depth * 1.4} ${C - nw * 0.8} ${y0 + depth}Z`), role: 'inside', zone: 'none' });
+    s.panels.unshift({ path: P(`M${C - nw} ${y0}Q${C} ${y0 - 8} ${C + nw} ${y0}L${C + nw * 0.8} ${y0 + depth}Q${C} ${y0 + depth * 1.4} ${C - nw * 0.8} ${y0 + depth}Z`), role: 'inside', zone: 'neck' });
     s.label = { x: C, y: y0 + 16 };
   }
   const body = P(`M${C - nw} ${y0}${neckL}L${C + shoulderX} ${shoulderY}Q${C + sw - pull} ${(sy + ay) / 2} ${C + bw} ${ay}Q${C + (bw + hw) / 2 - (o.flare ? 40 : 7)} ${(ay + hemY) / 2} ${C + hw} ${hemY}Q${C} ${hemY + (o.hem ? 4 : drop)} ${C - hw} ${hemY}Q${C - (bw + hw) / 2 + (o.flare ? 40 : 7)} ${(ay + hemY) / 2} ${C - bw} ${ay}Q${C - sw + pull} ${(sy + ay) / 2} ${C - shoulderX} ${shoulderY}Z`);
@@ -143,7 +153,7 @@ function upper(o: Upper, side: Side): Shape {
     if (back) { s.seams.push(P(`M${C} ${y0 - 172}V${y0 + 92}`)); s.spots.hood = { side: 'back', zone: 'hood', x: C, y: y0 - 50, w: 5 }; }
     else {
       const open = `M${C} ${y0 + 92}C${C - 74} ${y0 + 50} ${C - 122} ${y0 - 10} ${C - 104} ${y0 - 66}C${C - 86} ${y0 - 122} ${C - 40} ${y0 - 130} ${C} ${y0 - 130}C${C + 40} ${y0 - 130} ${C + 86} ${y0 - 122} ${C + 104} ${y0 - 66}C${C + 122} ${y0 - 10} ${C + 74} ${y0 + 50} ${C} ${y0 + 92}Z`;
-      s.panels.push({ path: P(open), role: 'inside', zone: 'none' });
+      s.panels.push({ path: P(open), role: 'inside', zone: 'neck' });
       s.stitches.push(P(`M${C - 8} ${y0 + 106}C${C - 94} ${y0 + 60} ${C - 142} ${y0 - 10} ${C - 122} ${y0 - 74}C${C - 100} ${y0 - 138} ${C - 40} ${y0 - 148} ${C} ${y0 - 148}C${C + 40} ${y0 - 148} ${C + 100} ${y0 - 138} ${C + 122} ${y0 - 74}C${C + 142} ${y0 - 10} ${C + 94} ${y0 + 60} ${C + 8} ${y0 + 106}`));
       s.label = { x: C, y: y0 - 36 };
       for (const m of [-1, 1]) s.hardware.push({ path: P(`M${C + m * 44} ${y0 + 78}q${m * 9} 60 ${m * 3} 158l${m * 9} 1q${m * 6}-100 ${-m * 2}-162Z`), fill: 'trim' });
@@ -157,7 +167,7 @@ function upper(o: Upper, side: Side): Shape {
   }
   if (!back && o.pocket === 'kangaroo') {
     const t = hemY - 205, k = P(`M${C - 128} ${t}H${C + 128}L${C + 188} ${t + 108}V${hemY - 6}H${C - 188}V${t + 108}Z`);
-    s.panels.push({ path: k, role: 'body', zone: 'body' }); s.seams.push(k);
+    s.panels.push({ path: k, role: 'body', zone: 'body' }); s.seams.push(k); s.pocket = k; s.pocketTop = t;
   }
   if (!back && o.pocket === 'welt') for (const m of [0, 1]) { const p = P(`M${C + bw - 118} ${hemY - 210}l52 118`); s.seams.push(m ? mirror(p) : p); }
 
@@ -178,6 +188,10 @@ function upper(o: Upper, side: Side): Shape {
 
   const ch = y0 + depth;
   const inch = s.perInch;
+  s.collar = { y: o.neck === 'hood' ? y0 + (back ? 92 : 112) : o.neck === 'polo' ? (back ? y0 + 50 : y0 + depth) : o.neck === 'stand' ? (back ? y0 + 28 : ch + 12) : ch + ribW, name: o.neck === 'hood' ? 'hood seam' : 'collar seam' };
+  s.hem = { y: hemY, name: o.hem ? 'hem rib' : 'hem' }; if (!back && o.open) s.opens = o.open;
+  s.crops.hem = [C + hw - 220, hemY - 150, 270, 200]; s.tags.hem = { x: C + hw - 52, y: hemY - (o.hem ? 24 : 46), zone: 'body' }; s.tags.patch = { x: C + bw * 0.47, y: y0 + (o.neck === 'hood' ? 165 : 160), zone: 'body' };
+  if (s.label) { s.crops.neck = o.neck === 'hood' ? [C - 150, y0 - 170, 300, 290] : [C - 130, y0 - 4, 260, 170]; s.tags.neck = { x: C, y: s.label.y + (o.neck === 'hood' ? 20 : 18), zone: 'neck' }; }
   s.spots.leftChest = { side: 'front', zone: 'body', x: C + bw * 0.47, y: y0 + (o.neck === 'hood' ? 165 : 160), w: 3.5 };
   s.spots.center = { side: 'front', zone: 'body', x: C, y: (o.neck === 'hood' ? y0 + 112 : ch) + inch * (o.neck === 'hood' ? 5 : 6.5), w: 10 };
   s.spots.full = { side: 'front', zone: 'body', x: C, y: (ch + hemY) / 2 + 10, w: 12 };
@@ -189,7 +203,7 @@ function upper(o: Upper, side: Side): Shape {
 
 function lower(o: { top: number; waist: number; hip: number; hemY: number; leg: number; gap: number; cuff?: number; band: number; wIn: number; skirt?: boolean; tight?: boolean }, side: Side): Shape {
   const { top, waist, hip, hemY, leg, gap, band } = o;
-  const s: Shape = { panels: [], seams: [], stitches: [], folds: [], hardware: [], fit: { kind: 'lower', y0: top, ay: top + 150, hy: hemY, bw: hip, hw: leg + gap, sw: waist, neck: top + band, arms: false, hood: false, box: [C - (o.skirt ? leg : Math.max(hip, leg + gap)), top, C + (o.skirt ? leg : Math.max(hip, leg + gap)), hemY] }, perInch: (2 * hip) / o.wIn, top: { y: top, name: 'top of the waistband' }, spots: {} };
+  const s: Shape = { panels: [], seams: [], stitches: [], folds: [], hardware: [], fit: { kind: 'lower', y0: top, ay: top + 150, hy: hemY, bw: hip, hw: leg + gap, sw: waist, neck: top + band, arms: false, hood: false, box: [C - (o.skirt ? leg : Math.max(hip, leg + gap)), top, C + (o.skirt ? leg : Math.max(hip, leg + gap)), hemY] }, perInch: (2 * hip) / o.wIn, top: { y: top, name: 'top of the waistband' }, spots: {}, collar: { y: top + band, name: 'waistband seam' }, hem: { y: hemY, name: 'leg opening' }, crops: {}, tags: {} };
   const crotch = top + 300, end = hemY - (o.cuff ?? 0), bot = top + band;
   if (o.skirt) {
     s.panels.push({ path: P(`M${C - waist} ${bot}H${C + waist}Q${C + hip} ${top + 170} ${C + leg} ${hemY}Q${C} ${hemY + 40} ${C - leg} ${hemY}Q${C - hip} ${top + 170} ${C - waist} ${bot}Z`), role: 'body', zone: 'body' });
@@ -216,12 +230,13 @@ function lower(o: { top: number; waist: number; hip: number; hemY: number; leg: 
   s.spots.full = { side: 'front', zone: 'body', x: C, y: (bot + hemY) / 2, w: 22 };
   s.spots.upperBack = { side: 'back', zone: 'body', x: C + 120, y: bot + 126, w: 3.5 };
   s.spots.fullBack = { side: 'back', zone: 'body', x: C, y: bot + 160, w: 11 };
+  s.tags.hem = { x: C + hip - 46, y: bot + 40, zone: 'body' }; s.tags.patch = { x: C + hip * 0.58, y: crotch - 20, zone: 'body' }; s.crops.hem = [C - 20, end - 220, gap + leg + 60, 270];
   return s;
 }
 
 const BOX: Partial<Record<Family, Fit['box']>> = { cap: [150, 245, 850, 818], bucket: [155, 300, 845, 860], beanie: [208, 240, 792, 868], tote: [188, 350, 812, 995], bag: [250, 165, 750, 965], socks: [120, 130, 880, 985] };
 function accessory(f: Family, side: Side): Shape {
-  const box = BOX[f]!, s: Shape = { fit: { kind: 'item', y0: box[1], ay: (box[1] + box[3]) / 2, hy: box[3], bw: (box[2] - box[0]) / 2, hw: (box[2] - box[0]) / 2, sw: (box[2] - box[0]) / 2, neck: box[1], arms: false, hood: false, box }, panels: [], seams: [], stitches: [], folds: [], hardware: [], perInch: 60, spots: {} };
+  const box = BOX[f]!, s: Shape = { fit: { kind: 'item', y0: box[1], ay: (box[1] + box[3]) / 2, hy: box[3], bw: (box[2] - box[0]) / 2, hw: (box[2] - box[0]) / 2, sw: (box[2] - box[0]) / 2, neck: box[1], arms: false, hood: false, box }, panels: [], seams: [], stitches: [], folds: [], hardware: [], perInch: 60, spots: {}, collar: { y: box[1], name: 'top edge' }, hem: { y: box[3], name: 'bottom edge' }, crops: {}, tags: {} };
   const back = side === 'back';
   const spot = (y: number, w: number, full: number, x = C) => { s.spots.center = { side: 'front', zone: 'body', x, y, w }; s.spots.full = { side: 'front', zone: 'body', x, y, w: full }; s.spots.fullBack = { side: 'back', zone: 'body', x, y, w }; };
   const body = (d: string) => s.panels.push({ path: P(d), role: 'body', zone: 'body' });
@@ -283,7 +298,8 @@ function accessory(f: Family, side: Side): Shape {
     }
     spot(420, 2.6, 3.2, 650);
   }
-  return s;
+  const t = ({ cap: [690, 580], beanie: [712, 800], tote: [752, 880], bag: [690, 900] } as Partial<Record<Family, [number, number]>>)[f]; if (t) s.tags.hem = { x: t[0], y: t[1], zone: f === 'bag' ? 'all' : 'body' }; if (f === 'cap') { s.collar = { y: 252, name: 'top button' }; s.hem = { y: 598, name: 'brim seam' }; }
+  s.tags.patch = { x: s.spots.center.x, y: s.spots.center.y, zone: 'body' }; return s;
 }
 
 const cache = new Map<string, Shape>();

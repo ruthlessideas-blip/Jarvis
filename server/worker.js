@@ -1,6 +1,6 @@
 // Private server for Fit Link Builder. The owner signs in with a password; people they add get in by link only.
 // Every link opens the workspace on one device, once. Saves work and sends products to Printful.
-// It never places orders. Bindings: DB (D1), KV, MASTER (secret), SETUP_HASH and UPLOAD_HASH (sha-256 hex of one-time codes).
+// It can make an unpaid draft order for one sample. It never confirms or pays for an order. Bindings: DB (D1), KV, MASTER (secret), SETUP_HASH and UPLOAD_HASH (sha-256 hex of one-time codes).
 const enc = new TextEncoder(), DAY = 86400, KINDS = ['brands', 'designs', 'collabs'];
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s) => Uint8Array.from(s.match(/../g) || [], (x) => parseInt(x, 16));
@@ -59,6 +59,16 @@ async function send(env, b, origin) {
   const r = await pf(env, '/store/products', { body: { sync_product: { name, ...(b.photo ? { thumbnail: link(b.photo, 'jpg') } : {}) }, sync_variants: vs.map((v) => ({ variant_id: v.id, retail_price: price.toFixed(2), files: art })) } });
   return { id: r?.id ?? r?.sync_product?.id, sizes: vs.map((v) => v.size) };
 }
+const ORDER = /^\d{1,15}$/;
+const view = (o) => { const c = o.costs || {}, n = (v) => Number(v) || 0, t = o.shipments?.at(-1)?.tracking_url; return { id: String(o.id), status: String(o.status || ''), currency: String(c.currency || 'USD'), price: n(c.subtotal) - n(c.discount), rest: n(c.total) - n(c.subtotal) + n(c.discount), total: n(c.total), url: /^\d+$/.test(String(o.id)) ? `https://www.printful.com/dashboard/default/orders/${o.id}` : undefined, tracking: /^https:\/\//.test(t || '') ? t : undefined }; };
+/** A draft order for one piece. Without the confirm flag Printful only works out the price and waits. */
+async function sample(env, b) {
+  const id = String(b.product || ''), want = String(b.size || '').trim().toLowerCase(); if (!ORDER.test(id)) throw new Stop(400, 'Send the product to Printful first.');
+  const to = {}; for (const k of ['name', 'address1', 'address2', 'city', 'state_code', 'country_code', 'zip']) { const v = String(b.to?.[k] || '').trim().slice(0, 120); if (v) to[k] = v; } for (const k of ['name', 'address1', 'city', 'country_code', 'zip']) if (!to[k]) throw new Stop(400, 'Fill in the whole address.');
+  to.country_code = to.country_code.toUpperCase(); if (!/^[A-Z]{2}$/.test(to.country_code)) throw new Stop(400, 'Use a two-letter country code, such as US.'); if (to.state_code) to.state_code = to.state_code.toUpperCase();
+  const vs = (await pf(env, `/store/products/${id}`)).sync_variants || [], v = vs.find((x) => String(x.size || x.name?.split(/[/-]/).at(-1) || '').trim().toLowerCase() === want) || (vs.length === 1 ? vs[0] : null); if (!v) throw new Stop(422, `That size is not on this product. It comes in ${vs.map((x) => x.size).filter(Boolean).join(', ') || 'other sizes'}.`);
+  return view(await pf(env, '/orders', { body: { recipient: to, items: [{ sync_variant_id: v.id, quantity: 1 }] } }));
+}
 const status = async (env) => { const stores = JSON.parse((await meta(env, 'stores')) || '[]'); return { connected: !!(await meta(env, 'pf')), stores, store: await meta(env, 'store') }; };
 
 // ---------- routes ----------
@@ -101,6 +111,8 @@ async function api(req, env, url) {
   if (at === 'POST printful/store') { const id = String((await body(req, 200)).id), s = (await status(env)).stores.find((x) => x.id === id); if (!s) throw new Stop(400, 'Pick a store from the list.'); if (s.type !== 'native') throw new Stop(422, 'Printful only takes products this way in a store of the type "Manual order / API".'); await setMeta(env, 'store', id); return json(await status(env)); }
   if (at === 'DELETE printful') { await env.DB.prepare("DELETE FROM meta WHERE k IN ('pf','store','stores')").run(); return json(await status(env)); }
   if (m === 'GET' && root === 'printful' && a === 'area') return json(await area(env, Number(b)));
+  if (at === 'POST printful/sample') return json(await sample(env, await body(req, 4000)));
+  if (m === 'GET' && root === 'printful' && a === 'order') { if (!ORDER.test(b || '')) throw new Stop(400, 'That order number is not right.'); return json(view(await pf(env, `/orders/${b}`))); }
   if (at === 'POST printful/product') return json(await send(env, await body(req, 20000), url.origin));
   throw new Stop(404, 'Not found');
 }

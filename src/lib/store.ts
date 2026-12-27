@@ -79,7 +79,7 @@ async function pull() {
       const key = `${kind}/${id}`, was = known.get(key); if (busy.has(kind + id)) return; // our own save is on its way; ask again next time
       upTo = rev; if (was && was.rev >= rev) continue;
       if (!v) { known.delete(key); if (pending.has(kind + id)) continue; const left = (state[kind] as any[]).filter((x) => x.id !== id); if (left.length !== state[kind].length) set({ [kind]: left, ...(id === state.designId ? { designId: state.designs.find((d) => d.brandId === state.brandId && d.id !== id)?.id || '' } : {}) } as any); continue; }
-      known.set(key, { rev, v }); arrive(kind, was?.v, v); for (const a of [v.logoId, v.photoId, ...(v.layers || []).map((l: any) => l.artId)]) if (a && !arts.has(a)) asked.delete(a);
+      known.set(key, { rev, v }); arrive(kind, was?.v, v); for (const a of artIds(v)) if (a && !arts.has(a)) asked.delete(a);
     }
   } catch { /* offline: the next round catches up */ } finally { pulling = false; }
 }
@@ -142,7 +142,9 @@ export async function boot() {
   set({ ready: true, brands: l.brands, designs: l.designs, collabs: l.collabs, brandId: b?.id || '', designId: d?.id || '', where: be.where });
 }
 const b64 = (b: Blob) => new Promise<string>((y, n) => { const r = new FileReader(); r.onload = () => y(r.result as string); r.onerror = () => n(r.error); r.readAsDataURL(b); });
-const usedArt = () => new Set([...state.brands.map((b) => b.logoId), ...state.designs.flatMap((d) => [d.photoId, ...d.layers.map((l) => l.artId)])].filter(Boolean) as string[]);
+/** Every picture a saved record points to. */
+function artIds(v: any): string[] { return [v.logoId, v.photoId, v.sample?.photoId, ...(v.marks || []).map((m: any) => m.artId), ...Object.values(v.tags || {}).map((t: any) => t.artId), ...(v.layers || []).flatMap((l: any) => [l.artId, l.tag?.artId])].filter(Boolean); }
+const usedArt = () => new Set([...state.brands, ...state.designs].flatMap(artIds));
 export async function backup(): Promise<string> {
   const a: Record<string, string> = {}; for (const id of usedArt()) { const b = blobs.get(id) || (await be.getArt(id)); if (b) a[id] = await b64(b); }
   return JSON.stringify({ app: 'fit-link-builder', version: 1, brands: state.brands, designs: state.designs, collabs: state.collabs, art: a });

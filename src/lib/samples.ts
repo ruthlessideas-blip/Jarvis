@@ -1,5 +1,6 @@
 // Three made-up brands so the studio opens mid-use. Delete them from the Brands page.
 import { shapeOf } from './garments.ts';
+import { ppi } from './blanks.ts';
 import type { Brand, Collab, Design, Family, Layer, Tech } from './types.ts';
 
 const draw = (w: number, h: number, f: (g: CanvasRenderingContext2D) => void) => new Promise<Blob>((ok) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); c.toBlob((b) => ok(b!), 'image/png'); });
@@ -22,9 +23,9 @@ const field = () => draw(1700, 2000, (g) => {
 });
 const arrow = () => draw(1200, 1200, (g) => { path(g, 'M600 60L1090 560H810V1140H390V560H110Z', '#111'); path(g, 'M600 250L820 480H690V1010H510V480H380Z', '#ffd23f'); });
 
-export const newLayer = (d: Pick<Design, 'family'>, spot: string, p: Partial<Layer>): Layer => {
+export const newLayer = (d: Pick<Design, 'family' | 'blankId' | 'size' | 'photoId'>, spot: string, p: Partial<Layer>): Layer => {
   const back = spot === 'fullBack' || spot === 'upperBack' || spot === 'hood', s = shapeOf(d.family, back ? 'back' : 'front'), q = s.spots[spot] || s.spots.center;
-  return { id: Math.random().toString(36).slice(2, 9), kind: 'image', name: 'Artwork', side: q.side, zone: q.zone, look: 'original', tech: 'print', inks: 4, border: '#f4efe2', removeBg: false, x: q.x, y: q.y, w: q.w * s.perInch, rot: 0, ...p };
+  return { id: Math.random().toString(36).slice(2, 9), kind: 'image', name: 'Artwork', side: q.side, zone: q.zone, look: 'original', tech: 'print', inks: 4, border: '#f4efe2', removeBg: false, x: q.x, y: q.y, w: q.w * ppi(d, q.side), rot: 0, ...p };
 };
 export async function sampleData() {
   const art = [{ id: 's-cherry', blob: await cherries() }, { id: 's-wave', blob: await wave() }, { id: 's-field', blob: await field() }, { id: 's-arrow', blob: await arrow() }];

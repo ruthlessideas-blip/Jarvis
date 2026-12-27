@@ -5,6 +5,9 @@ import { aspectOf, frameOf, printFile, render, type Ctx } from './render.ts';
 import { blankOf, costOf, EXTRAS, fabricLine, inches, review, ROUTES, sizeRun, sizeSpec, type Route } from './craft.ts';
 import { inchFmt } from './units.ts';
 export { inchFmt };
+import { gap, gapText, ppi } from './blanks.ts';
+import { artOf } from './kit.ts';
+import { mainSide } from './render.ts';
 import type { Brand, Design, Layer } from './types.ts';
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'file';
@@ -29,15 +32,15 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.ch
 const near = (l: Layer, d: Design) => { const s = shapeOf(d.family, l.side).spots; let best = '', bd = 1e9; for (const [k, v] of Object.entries(s)) if (v.side === l.side) { const q = Math.hypot(v.x - l.x, v.y - l.y); if (q < bd) { bd = q; best = k; } } return bd < 40 ? SPOT_LABELS[best] : 'Custom'; };
 
 /** Horizontal offset from the center line, and the drop from the top of the garment to the top of the art. */
-export function where(l: Layer, d: Design): string {
-  const sh = shapeOf(d.family, l.side), off = (l.x - 500) / sh.perInch, out = [Math.abs(off) < 0.07 ? 'Centered' : `${inchFmt(Math.abs(off))} from center, wearer's ${off > 0 === (l.side === 'front') ? 'left' : 'right'}`];
-  if (!d.photoId && sh.top && l.zone !== 'sleeves' && l.zone !== 'hood') out.push(`${inchFmt((l.y - sh.top.y) / sh.perInch)} below the ${sh.top.name} to the middle of the art`);
+export function where(l: Layer, d: Design, ctx?: Ctx): string {
+  const sh = shapeOf(d.family, l.side), pi = ppi(d, l.side), off = (l.x - 500) / pi, g = ctx && gap(l, d, aspectOf(l, ctx)), out = [Math.abs(off) < 0.07 ? 'Centered' : `${inchFmt(Math.abs(off))} from center, wearer's ${off > 0 === (l.side === 'front') ? 'left' : 'right'}`];
+  if (!d.photoId && sh.top && l.zone !== 'sleeves' && l.zone !== 'hood') out.push(`${inchFmt((l.y - sh.top.y) / pi)} below the ${sh.top.name} to the middle of the art`); if (g) out.unshift(gapText(g));
   return out.join('<br>');
 }
 export const SOCIAL: [string, number, number][] = [['Square', 1080, 1080], ['Portrait', 1080, 1350], ['Story', 1080, 1920], ['Banner', 1600, 900]];
 /** A ready-to-post picture: the product, its name, price and brand. */
 export function shareImage(d: Design, b: Brand, ctx: Ctx, w: number, h: number): HTMLCanvasElement {
-  const p = document.createElement('canvas'), c = document.createElement('canvas'), side = d.layers.some((l) => l.side === 'front' && !l.hidden) || !d.layers.length ? 'front' : 'back'; if (!render(p, d, side, ctx, { scale: 2 })) throw new Error('the picture could not be drawn');
+  const p = document.createElement('canvas'), c = document.createElement('canvas'), side = mainSide(d); if (!render(p, d, side, ctx, { scale: 2 })) throw new Error('the picture could not be drawn');
   c.width = w; c.height = h; const g = c.getContext('2d')!, bg = b.colors[0], ink = lum(...hex(bg)) > 140 ? '#111' : '#fff', wide = w > h, foot = wide ? 0 : Math.round(w * 0.2), pw = wide ? Math.round(w * 0.58) : w, ph = h - foot, person = frameOf(d, side).person;
   g.fillStyle = bg; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high'; g.save(); g.beginPath(); g.rect(0, 0, pw, ph); g.clip();
   const k = (person ? Math.max : Math.min)(pw / p.width, ph / p.height); g.drawImage(p, (pw - p.width * k) / 2, person ? 0 : (ph - p.height * k) / 2, p.width * k, p.height * k); g.restore();
@@ -64,12 +67,12 @@ export function shopifyCsv(ds: Design[], b: Brand, ctx: Ctx, route: (d: Design) 
 }
 export function techPack(d: Design, b: Brand, ctx: Ctx, route: Route): string {
   const shot = (s: 'front' | 'back', flat = true) => { const c = document.createElement('canvas'); render(c, flat ? { ...d, model: 'flat' } : d, s, ctx, { scale: 1.2, bg: '#ffffff' }); return c.toDataURL('image/jpeg', 0.88); };
-  const spec = sizeSpec(d), cost = costOf(d, route, ctx), bk = blankOf(d), ls = d.layers.filter((l) => !l.hidden), checks = review(d, ctx);
+  const spec = sizeSpec(d), cost = costOf(d, route, ctx), bk = blankOf(d), ls = artOf(d), checks = review(d, ctx);
   const art = ls.map((l) => {
     const p = printFile(l, d, ctx); let sw = l.kind === 'text' ? [l.color!] : [], pic = '';
     if (p) { const c = document.createElement('canvas'), k = 260 / p.canvas.width; c.width = 260; c.height = Math.max(1, p.canvas.height * k); const g = c.getContext('2d')!; g.drawImage(p.canvas, 0, 0, c.width, c.height); if (l.kind === 'image') sw = palette(g.getImageData(0, 0, c.width, c.height).data, l.inks).map((x) => '#' + x.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')); pic = c.toDataURL('image/png'); }
     const w = inches(l, d), t = TECHS.find((x) => x.id === l.tech)!;
-    return `<tr><td><img src="${pic}" alt="" style="max-width:120px;max-height:90px;background:#ddd"></td><td><b>${esc(l.name)}</b><br>${l.side}, ${near(l, d).toLowerCase()}</td><td>${t.label}<br><small>${t.note}</small></td><td>${inchFmt(w)} wide<br>${inchFmt(w * aspectOf(l, ctx))} high${l.rot ? `<br>${Math.round(l.rot)}° turn` : ''}</td><td>${where(l, d)}</td><td>${l.tech === 'print' ? 'Full color' : (['halftone', 'foil'].includes(l.tech) ? [l.border] : sw).map((c) => `<span style="background:${esc(c)}"></span>${esc(c)}`).join('<br>')}${['chenille', 'applique', 'patch'].includes(l.tech) ? `<br>Edge <span style="background:${esc(l.border)}"></span>${esc(l.border)}` : ''}</td></tr>`;
+    return `<tr><td><img src="${pic}" alt="" style="max-width:120px;max-height:90px;background:#ddd"></td><td><b>${esc(l.name)}</b><br>${l.side}, ${near(l, d).toLowerCase()}</td><td>${t.label}<br><small>${t.note}</small></td><td>${inchFmt(w)} wide<br>${inchFmt(w * aspectOf(l, ctx))} high${l.rot ? `<br>${Math.round(l.rot)}° turn` : ''}</td><td>${where(l, d, ctx)}</td><td>${l.tech === 'print' ? 'Full color' : (['halftone', 'foil'].includes(l.tech) ? [l.border] : sw).map((c) => `<span style="background:${esc(c)}"></span>${esc(c)}`).join('<br>')}${['chenille', 'applique', 'patch'].includes(l.tech) ? `<br>Edge <span style="background:${esc(l.border)}"></span>${esc(l.border)}` : ''}</td></tr>`;
   }).join('');
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>${esc(d.name)} tech pack</title><style>body{font:14px/1.5 Archivo,Arial,sans-serif;max-width:1040px;margin:32px auto;padding:0 20px;color:#111;background:#fff}h1{font-size:34px;line-height:1.05;margin:0}h2{margin:34px 0 8px;font-size:19px}table{border-collapse:collapse;width:100%}td,th{border-top:1px solid #bbb;padding:8px 10px 8px 0;text-align:left;vertical-align:top}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two img{width:100%}span{display:inline-block;width:13px;height:13px;border:1px solid #999;margin-right:6px;vertical-align:-2px}small{color:#555}@media print{h2{break-after:avoid}tr{break-inside:avoid}}</style>
 <h1>${esc(d.name)}</h1><p>${esc(b.name)}. ${FAMILIES[d.family].label}. ${new Date().toLocaleDateString()}. Status: ${d.status}.</p>

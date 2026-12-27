@@ -5,15 +5,15 @@ import type { Design, Family, Layer, Side } from './types.ts';
 
 const files = import.meta.glob('../photos/*.{jpg,png}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const url = (n: string) => files[`../photos/${n}`];
-export interface Scene { id: string; w: number; h: number; cx: number; neck: number; ppi: number; sleeve?: [number, number, number]; set: string; at?: { g: [number, number]; p: [number, number]; rot: number } }
+export interface Scene { id: string; w: number; h: number; cx: number; neck: number; ppi: number; /** Middle of each sleeve in the photo, right-hand side then left-hand side of the picture: x, y, turn. */ sleeve?: [number, number, number]; other?: [number, number, number]; set: string; at?: { g: [number, number]; p: [number, number]; rot: number } }
 const S = { w: 1300, h: 1138, cx: 650, neck: 138, ppi: 47, set: 'studio' };
 const SC: Record<string, Scene> = {
-  'tee-front': { ...S, id: 'tee-front', sleeve: [1015, 330, 10] }, 'tee-back': { ...S, id: 'tee-back', neck: 150, sleeve: [1015, 480, 10] },
-  'long-front': { ...S, id: 'long-front', sleeve: [1035, 560, 6] }, 'long-back': { ...S, id: 'long-back', neck: 150, sleeve: [1030, 600, 6] },
-  'hoodie-front': { ...S, id: 'hoodie-front', neck: 208, sleeve: [1035, 560, 6] }, 'zip-front': { ...S, id: 'zip-front', neck: 208, sleeve: [1035, 560, 6] },
-  'bomber-front': { ...S, id: 'bomber-front', sleeve: [1090, 520, 6] }, 'wind-front': { ...S, id: 'wind-front', set: 'wind', sleeve: [1070, 420, 6] },
-  'studio-tee': { id: 'studio-tee', w: 1100, h: 1103, cx: 545, neck: 192, ppi: 41, set: 'white', sleeve: [748, 262, 10] },
-  'street-hoodie': { id: 'street-hoodie', w: 1120, h: 1083, cx: 592, neck: 208, ppi: 41, set: 'street', sleeve: [880, 300, 24] },
+  'tee-front': { ...S, id: 'tee-front', sleeve: [1125, 430, 10], other: [162, 430, -10] }, 'tee-back': { ...S, id: 'tee-back', neck: 150, sleeve: [1138, 600, 10], other: [166, 600, -10] },
+  'long-front': { ...S, id: 'long-front', sleeve: [1100, 560, 6], other: [182, 560, -6] }, 'long-back': { ...S, id: 'long-back', neck: 150, sleeve: [1118, 600, 6], other: [150, 600, -6] },
+  'hoodie-front': { ...S, id: 'hoodie-front', neck: 208, sleeve: [1100, 560, 6], other: [182, 560, -6] }, 'zip-front': { ...S, id: 'zip-front', neck: 208, sleeve: [1100, 560, 6], other: [182, 560, -6] },
+  'bomber-front': { ...S, id: 'bomber-front', sleeve: [1126, 520, 6], other: [155, 520, -6] }, 'wind-front': { ...S, id: 'wind-front', set: 'wind', sleeve: [1070, 420, 6] },
+  'studio-tee': { id: 'studio-tee', w: 1100, h: 1103, cx: 545, neck: 192, ppi: 41, set: 'white', sleeve: [855, 340, 10], other: [198, 340, -10] },
+  'street-hoodie': { id: 'street-hoodie', w: 1120, h: 1083, cx: 592, neck: 208, ppi: 41, set: 'street', sleeve: [985, 450, 12], other: [160, 430, -4] },
   'set-hoodie': { id: 'set-hoodie', w: 1000, h: 1460, cx: 512, neck: 505, ppi: 38, set: 'set', sleeve: [800, 470, 0] },
 };
 type Look = { set: string; label: string; front: string; back?: string; note?: string; backNote?: string };
@@ -51,7 +51,7 @@ export interface Place { x: number; y: number; s: number; rot: number; gx: numbe
 export function placeOn(c: Scene, d: Design, side: Side, l?: Pick<Layer, 'zone' | 'x'>): Place {
   const sh = shapeOf(d.family, side), s = c.ppi / sh.perInch;
   if (d.family === 'pants') return { x: 800, y: 1160, s, rot: 0, gx: sh.spots.center.x, gy: sh.spots.center.y };
-  if (l?.zone === 'sleeves' && c.sleeve && sh.spots.sleeve) { const m = l.x < 500 ? -1 : 1, q = sh.spots.sleeve; return { x: c.cx + m * (c.sleeve[0] - c.cx), y: c.sleeve[1], s, rot: m * c.sleeve[2], gx: 500 + m * (q.x - 500), gy: q.y }; }
+  if (l?.zone === 'sleeves' && c.sleeve && sh.spots.sleeve) { const m = l.x < 500 ? -1 : 1, q = sh.spots.sleeve, [x, y, rot] = m < 0 ? c.other || [2 * c.cx - c.sleeve[0], c.sleeve[1], -c.sleeve[2]] : c.sleeve; return { x, y, s, rot, gx: 500 + m * (q.x - 500), gy: q.y }; }
   return { x: c.cx, y: c.neck, s, rot: 0, gx: 500, gy: fitOf(d.family, side).neck, kx: 0.8 }; // a body curves away, so side placements sit closer in than on a flat garment
 }
 

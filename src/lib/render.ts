@@ -4,6 +4,9 @@ import { FAMILIES, fitOf, H, W, placed, shapeOf, type Part, type Role, type Shap
 import { cuts, loaded, placeOn, shotOf, toPath, type Place, type Scene, type Shot, type ZoneKey } from './people.ts';
 import { align, armsOf, facing, isOnePiece, joinsBelow, regionOf, seamLine, type Fit } from './stitch.ts';
 import { PAD, applyLook, blur, dropBackground, hex, lum, stylize } from './art.ts';
+import { ppi } from './blanks.ts';
+import { artOf, tagCanvas, tagKey } from './kit.ts';
+import { lockup, wearOff } from './type.ts';
 import type { Colors, Design, Fabric, Family, Layer, Piece, Side, Wash } from './types.ts';
 
 export interface Ctx { art: (id: string) => HTMLCanvasElement | undefined; brandName: string; ink: string; ink2: string }
@@ -12,6 +15,7 @@ const g2 = (c: HTMLCanvasElement) => c.getContext('2d', { willReadFrequently: tr
 
 // ---------- layers ----------
 export function textCanvas(l: Layer): HTMLCanvasElement {
+  if (l.lockup) return trim(lockup(l));
   const size = 200, font = `800 ${size}px "${l.font || 'Archivo'}", Arial, sans-serif`, t = l.text || ' ';
   const m = g2(cv(1, 1)); m.font = font;
   const lines = t.split('\n'), tw = Math.max(20, ...lines.map((s) => m.measureText(s).width)), arch = l.arch || 0;
@@ -34,8 +38,12 @@ export function trim(c: HTMLCanvasElement): HTMLCanvasElement {
 }
 const sources = new Map<string, HTMLCanvasElement>();
 export function sourceOf(l: Layer, ctx: Ctx): HTMLCanvasElement | undefined {
+  if (l.tag) { const k = `g|${tagKey(l.tag)}|${document.fonts?.check(`800 20px "${l.tag.font}"`)}`; let c = sources.get(k); if (!c) { c = tagCanvas(l.tag, ctx.art); if (c) remember(sources, k, c, 60); } return c; }
+  const c = cleanOf(l, ctx); if (!c || !l.wear) return c; const k = `w|${l.wear}|${l.kind === 'text' ? [l.text, l.font, l.color, l.arch, l.lockup, c.width].join() : l.artId + String(l.removeBg)}`; let w = sources.get(k); if (!w) { w = wearOff(c, l.wear); remember(sources, k, w, 60); } return w;
+}
+function cleanOf(l: Layer, ctx: Ctx): HTMLCanvasElement | undefined {
   if (l.kind === 'text') {
-    const k = `t|${l.text}|${l.font}|${l.color}|${l.arch}|${document.fonts?.check(`800 20px "${l.font}"`)}`; let c = sources.get(k);
+    const k = `t|${l.text}|${l.font}|${l.color}|${l.arch}|${l.lockup || ''}|${document.fonts?.check(`800 20px "${l.font}"`)}`; let c = sources.get(k);
     if (!c) { c = textCanvas(l); remember(sources, k, c, 60); } return c;
   }
   const a = l.artId ? ctx.art(l.artId) : undefined; if (!a || !l.removeBg) return a;
@@ -52,7 +60,7 @@ function styleLayer(l: Layer, d: Design, ctx: Ctx, scale: number, fast: boolean)
   const src = sourceOf(l, ctx); if (!src) return;
   const w = Math.round(Math.min(1500, Math.max(24, l.w * scale))), h = Math.max(8, Math.round((w * src.height) / src.width));
   const cloth = l.zone === 'sleeves' ? d.colors.sleeve : d.colors.body;
-  const key = [l.artId, l.text, l.font, l.color, l.arch, l.removeBg, l.look, l.tech, l.inks, l.border, w, cloth, ctx.ink, ctx.ink2, src.width].join('|');
+  const key = [l.artId, l.text, l.font, l.color, l.arch, l.lockup, l.wear, l.tag && tagKey(l.tag), l.removeBg, l.look, l.tech, l.inks, l.border, w, cloth, ctx.ink, ctx.ink2, src.width].join('|');
   const hit = styled.get(key); if (hit) return hit;
   const prev = last.get(l.id + scale); if (fast && prev) return prev;
   const c = cv(w + PAD * 2, h + PAD * 2), g = g2(c); g.imageSmoothingQuality = 'high';
@@ -268,15 +276,15 @@ function joins(idx: Uint8Array, w: number, h: number, r: number, cl: Cloth[], qu
 }
 const idxOf = (c: HTMLCanvasElement) => { const d = g2(c).getImageData(0, 0, c.width, c.height).data, o = new Uint8Array(c.width * c.height); for (let i = 0; i < o.length; i++) o[i] = d[i * 4 + 3] > 110 ? Math.round(d[i * 4] / 40) : 0; return o; };
 type Zones = Record<'body' | 'sleeves' | 'hood', HTMLCanvasElement>;
-interface Comp { w: number; h: number; cloth: HTMLCanvasElement; f: Uint8Array; fw: number; fh: number; zones?: Zones; height?: Float32Array; photo?: HTMLCanvasElement; shade?: HTMLCanvasElement; stack?: Entry[] }
+interface Comp { w: number; h: number; cloth: HTMLCanvasElement; f: Uint8Array; fw: number; fh: number; zones?: Zones; height?: Float32Array; photo?: HTMLCanvasElement; shade?: HTMLCanvasElement; stack?: Entry[]; neck?: HTMLCanvasElement }
 const comps = new Map<string, Comp>();
 const compKey = (d: Design, side: Side, scale: number, extra: string) => JSON.stringify([d.family, d.colors, d.fabric, d.wash, d.pieces, side, scale, extra]);
 const clothes = (d: Design): Cloth[] => [d, ...(d.pieces || [])];
 
 function flatComp(d: Design, side: Side, scale: number, ctx: Ctx): Comp {
-  const key = compKey(d, side, scale, ctx.brandName), hit = comps.get(key); if (hit) return hit;
+  const name = d.layers.some((l) => l.tag?.at === 'neck' && !l.hidden) ? '' : ctx.brandName, key = compKey(d, side, scale, name), hit = comps.get(key); if (hit) return hit;
   const stack = stackOf(d, side), w = Math.round(W * scale), h = Math.round(H * scale), cloth = cv(w, h), g = g2(cloth), ix = cv(HW, HH), ig = g2(ix); g.scale(scale, scale); ig.scale(0.5, 0.5);
-  for (const e of stack) { paintEntry(g, e, side === 'front' && stack.length === 1 ? ctx.brandName : ''); ig.save(); clipTo(ig, e); ig.fillStyle = `rgb(${(e.i + 1) * 40},0,0)`; for (const p of e.shape.panels) ig.fill(p.path); ig.restore(); }
+  for (const e of stack) { paintEntry(g, e, side === 'front' && stack.length === 1 ? name : ''); ig.save(); clipTo(ig, e); ig.fillStyle = `rgb(${(e.i + 1) * 40},0,0)`; for (const p of e.shape.panels) ig.fill(p.path); ig.restore(); }
   const comp: Comp = { w, h, cloth, stack, fw: HW, fh: HH, f: joins(idxOf(ix), HW, HH, 6, clothes(d), (d.pieces || []).flatMap((p, i) => (p.kind === 'under' ? [i + 1] : []))) };
   if (stack.length === 1) comp.height = heightOf(stack[0].shape, stack[0].key);
   else {
@@ -333,6 +341,11 @@ export function frameOf(d: Design, side: Side): Frame {
 }
 const FIN = ['clean', 'flatlock', 'overlock', 'raw', 'tape'];
 
+/** The part of the inside of the neck that can be seen through the opening. */
+function neckMask(comp: Comp, d: Design, side: Side, scale: number) {
+  if (comp.neck) return comp.neck; const c = cv(comp.w, comp.h), g = g2(c), v = viewOf(d, side); g.scale(scale, scale); g.translate(v.x, v.y); g.scale(v.k, v.k); let on = false;
+  for (const p of shapeOf(d.family, side).panels) { if (p.zone === 'neck') { on = true; g.fill(p.path); } else if (on) { g.globalCompositeOperation = 'destination-out'; g.fill(p.path); g.globalCompositeOperation = 'source-over'; } } return (comp.neck = c);
+}
 /** Returns false when nothing could be drawn, including while a photo is still opening. */
 export function render(target: HTMLCanvasElement, d: Design, side: Side, ctx: Ctx, o: { scale?: number; fast?: boolean; bg?: string } = {}): boolean {
   if (!init() || !gl) return false;
@@ -342,16 +355,16 @@ export function render(target: HTMLCanvasElement, d: Design, side: Side, ctx: Ct
   else if (photo) { const w = Math.round(W * scale), h = Math.round(H * scale), cloth = cv(w, h), g = g2(cloth), f = photoFit(photo); g.drawImage(photo, f.x * scale, f.y * scale, f.w * scale, f.h * scale); comp = { w, h, cloth, fw: 2, fh: 2, f: joins(new Uint8Array(4), 2, 2, 1, [{ ...d, wash: 'none' }], []), height: heightOfPhoto(cloth) }; }
   else comp = flatComp(d, side, scale, ctx);
   const { w, h } = comp, frame = photo ? null : frameOf(d, side), dec = cv(w, h), sur = cv(w, h), dg = g2(dec), sg = g2(sur); sg.fillStyle = 'rgb(128,0,255)'; sg.fillRect(0, 0, w, h);
-  const s = shapeOf(d.family, side), tmp = comp.zones ? cv(w, h) : null, tg0 = tmp && g2(tmp);
+  const s = shapeOf(d.family, side), tmp = comp.zones || d.layers.some((l) => l.zone === 'neck') ? cv(w, h) : null, tg0 = tmp && g2(tmp);
   for (const l of d.layers) {
-    if (l.side !== side || l.hidden) continue;
+    if (l.side !== side || l.hidden || (l.zone === 'neck' && (sc || photo))) continue;
     const pl: Place = frame ? frame.place(l) : { x: 0, y: 0, s: 1, rot: 0, gx: 0, gy: 0 }, st = styleLayer(l, d, ctx, k * pl.s, !!o.fast); if (!st) continue;
     const z = (l.w * k * pl.s) / (st.w - PAD * 2);
     const place = (g: CanvasRenderingContext2D) => { g.scale(k, k); g.translate(pl.x, pl.y); g.rotate((pl.rot * Math.PI) / 180); g.scale(pl.s, pl.s); g.translate((l.x - pl.gx) * (pl.kx ?? 1), l.y - pl.gy); g.rotate((l.rot * Math.PI) / 180); g.scale(z / (k * pl.s), z / (k * pl.s)); g.imageSmoothingQuality = 'high'; };
     for (const g of [dg, sg]) {
       const im = g === dg ? st.color : st.surface; g.save();
-      if (tmp && tg0) { // cut to the cloth mask, then lay down
-        tg0.save(); tg0.clearRect(0, 0, w, h); place(tg0); tg0.drawImage(im, -st.w / 2, -st.h / 2); tg0.restore(); tg0.save(); tg0.globalCompositeOperation = 'destination-in'; tg0.drawImage(l.zone === 'all' ? comp.cloth : comp.zones![l.zone], 0, 0, w, h); tg0.restore(); g.drawImage(tmp, 0, 0);
+      if (tmp && tg0 && (comp.zones || l.zone === 'neck')) { // cut to the cloth mask, then lay down
+        tg0.save(); tg0.clearRect(0, 0, w, h); place(tg0); tg0.drawImage(im, -st.w / 2, -st.h / 2); tg0.restore(); tg0.save(); tg0.globalCompositeOperation = 'destination-in'; tg0.drawImage(l.zone === 'all' || (l.zone === 'sleeves' && sc?.id === 'wind-front') ? comp.cloth : l.zone === 'neck' ? neckMask(comp, d, side, scale) : comp.zones![l.zone], 0, 0, w, h); tg0.restore(); g.drawImage(tmp, 0, 0);
       } else {
         if (!photo && l.zone !== 'all') { g.save(); const clip = new Path2D(); for (const p of s.panels) if (p.zone === l.zone) clip.addPath(p.path); g.restore(); g.scale(k, k); g.clip(clip); g.scale(1 / k, 1 / k); }
         place(g); g.drawImage(im, -st.w / 2, -st.h / 2);
@@ -377,7 +390,9 @@ export function render(target: HTMLCanvasElement, d: Design, side: Side, ctx: Ct
   return true;
 }
 
-export function thumb(d: Design, ctx: Ctx, side: Side = d.layers.some((l) => l.side === 'front' && !l.hidden) || !d.layers.length ? 'front' : 'back', scale = 0.7): string {
+/** The side that shows the art. */
+export const mainSide = (d: Design): Side => { const a = artOf(d); return a.some((l) => l.side === 'front') || !a.length ? 'front' : 'back'; };
+export function thumb(d: Design, ctx: Ctx, side: Side = mainSide(d), scale = 0.7): string {
   const c = cv(1, 1); if (!render(c, d, side, ctx, { scale })) return '';
   const t = cv(400, 440), g = g2(t); g.imageSmoothingQuality = 'high';
   if (frameOf(d, side).person) { const k = Math.max(400 / c.width, 440 / c.height); g.drawImage(c, (400 - c.width * k) / 2, d.family === 'pants' ? 440 - c.height * k : 0, c.width * k, c.height * k); } else g.drawImage(c, 0, 0, 400, 440); // people fill the card
@@ -387,7 +402,7 @@ export function thumb(d: Design, ctx: Ctx, side: Side = d.layers.some((l) => l.s
 /** iPhones and iPads return a blank picture above 16.7 million pixels, so files there stay just under. */
 export const maxArea = () => (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 16.7e6 : Infinity);
 export function printFile(l: Layer, d: Design, ctx: Ctx): { canvas: HTMLCanvasElement; dpi: number } | undefined {
-  const src = sourceOf(l, ctx); if (!src) return; const inches = l.w / shapeOf(d.family, l.side).perInch, dpi = l.kind === 'text' ? 300 : Math.min(300, Math.round(src.width / inches));
+  const src = sourceOf(l, ctx); if (!src) return; const inches = l.w / ppi(d, l.side), dpi = l.kind === 'text' || l.tag ? 300 : Math.min(300, Math.round(src.width / inches));
   const w = Math.min(5400, Math.round(inches * 300), Math.floor(Math.sqrt((maxArea() * src.width) / src.height))), c = cv(w, (w * src.height) / src.width), g = g2(c); c.dataset.dpi = String(w / inches); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
   if (l.look !== 'original') { const im = g.getImageData(0, 0, c.width, c.height); applyLook(im, l.look, ctx.ink, ctx.ink2); g.putImageData(im, 0, 0); }
   return { canvas: c, dpi };

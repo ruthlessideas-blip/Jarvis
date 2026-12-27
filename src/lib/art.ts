@@ -100,21 +100,23 @@ export function applyLook(img: ImageData, look: Look, ink: string, ink2: string)
 
 export interface TechInfo { id: Tech; label: string; group: string; note: string; raised: boolean; flat: boolean }
 export const TECHS: TechInfo[] = [
+  { id: 'print', label: 'DTG print', group: 'Most used', note: 'Ink sprayed into the cloth. Soft and matte, holds photos, no minimum. Needs mostly cotton.', raised: false, flat: false },
+  { id: 'dtf', label: 'DTF transfer', group: 'Most used', note: 'A thin printed film pressed on. Sharp and bright on any fabric or color, but you can feel it.', raised: false, flat: false },
+  { id: 'screen', label: 'Screen print', group: 'Most used', note: 'Solid spot colors. Cheapest per piece at volume.', raised: false, flat: true },
+  { id: 'embroidery', label: 'Embroidery', group: 'Most used', note: 'Thread fill. No gradients, and small text closes up.', raised: true, flat: true },
   { id: 'inlay', label: 'Inlaid panel', group: 'Built into the cloth', note: 'Art is cut and sewn into the garment, flush, with a topstitched seam. Factory work.', raised: false, flat: true },
   { id: 'jacquard', label: 'Jacquard knit', group: 'Built into the cloth', note: 'Art is knitted into the fabric itself, stitch by stitch. Factory work.', raised: false, flat: true },
   { id: 'bleach', label: 'Discharge', group: 'Built into the cloth', note: 'Removes the dye, so there is nothing to feel. Best on dark cotton.', raised: false, flat: true },
   { id: 'deboss', label: 'Deboss', group: 'Built into the cloth', note: 'Heat pressed down into heavy fabric. Tonal.', raised: false, flat: true },
   { id: 'emboss', label: 'Emboss', group: 'Built into the cloth', note: 'Pressed up out of heavy fleece. Tonal.', raised: true, flat: true },
-  { id: 'print', label: 'Full color print', group: 'Ink', note: 'DTG, DTF or sublimation. Holds photos and gradients. No minimum.', raised: false, flat: false },
-  { id: 'screen', label: 'Screen print', group: 'Ink', note: 'Solid spot colors. Cheapest per piece at volume.', raised: false, flat: true },
   { id: 'halftone', label: 'Halftone', group: 'Ink', note: 'Photos rebuilt as dots in one ink. Classic band tee look.', raised: false, flat: false },
   { id: 'cracked', label: 'Vintage crack', group: 'Ink', note: 'Broken, washed-out ink.', raised: false, flat: true },
   { id: 'puff', label: 'Puff print', group: 'Ink', note: 'Ink that rises when cured. Keep shapes bold.', raised: true, flat: true },
   { id: 'foil', label: 'Metallic foil', group: 'Ink', note: 'Mirror finish. Wash inside out.', raised: false, flat: false },
-  { id: 'embroidery', label: 'Embroidery', group: 'Thread and trim', note: 'Thread fill. No gradients, and small text closes up.', raised: true, flat: true },
   { id: 'chenille', label: 'Chenille', group: 'Thread and trim', note: 'Varsity letter pile on a felt backing.', raised: true, flat: true },
   { id: 'applique', label: 'Appliqué', group: 'Thread and trim', note: 'Cut fabric sewn on with a satin edge.', raised: true, flat: true },
-  { id: 'patch', label: 'Woven patch', group: 'Thread and trim', note: 'Fine woven badge with a merrowed border.', raised: true, flat: true },
+  { id: 'patch', label: 'Embroidered patch', group: 'Thread and trim', note: 'Badge with a thick stitched border, sewn or heat-pressed on.', raised: true, flat: true },
+  { id: 'woven', label: 'Woven label', group: 'Thread and trim', note: 'Fine satin thread, for name tags and labels. Usually ordered from 100.', raised: true, flat: false },
   { id: 'rhinestone', label: 'Rhinestone', group: 'Thread and trim', note: 'Heat-set stones on a grid.', raised: true, flat: true },
 ];
 
@@ -127,7 +129,7 @@ export function stylize(img: ImageData, o: StyleOpts): { color: ImageData; surfa
   const color = new ImageData(w, h), surface = new ImageData(w, h), c = color.data, f = surface.data;
   const info = TECHS.find((t) => t.id === o.tech)!;
   const alpha = new Float32Array(n); for (let i = 0; i < n; i++) alpha[i] = s[i * 4 + 3] / 255;
-  const cloth = hex(o.cloth), border = hex(o.border), T = o.tech;
+  const cloth = hex(o.cloth), border = hex(o.border), T = o.tech, night = clamp((110 - lum(...cloth)) / 70);
 
   // Spot colors, with speckle removed so every area is printable or stitchable.
   let idx: Uint8Array | null = null, cols: RGB[] = [];
@@ -161,7 +163,11 @@ export function stylize(img: ImageData, o: StyleOpts): { color: ImageData; surfa
     const i = y * w + x, p = i * 4, a = alpha[i];
     if (a < 0.004 && e9[i] < 0.004) continue;
     const q = idx ? cols[idx[i]] : ([s[p], s[p + 1], s[p + 2]] as RGB);
-    if (T === 'print') { put(i, q[0], q[1], q[2], a, 0.015, 0.1, 0.85); }
+    if (T === 'print') { // Ink sinks in and dries matte. On dark cloth a white base goes down first, so soft edges turn milky and brights lose a little.
+      const v = 0.965 + 0.07 * noise(x / 1.6, y / 1.6), k = night * 0.09, m = night * (1 - a) * 0.4 * 235; put(i, (q[0] * (1 - k) + cloth[0] * k) * v * (1 - night * (1 - a) * 0.4) + m, (q[1] * (1 - k) + cloth[1] * k) * v * (1 - night * (1 - a) * 0.4) + m, (q[2] * (1 - k) + cloth[2] * k) * v * (1 - night * (1 - a) * 0.4) + m, a, 0.01, 0.03, 0.9); }
+    else if (T === 'dtf') { // Film cannot fade out, so see-through areas become a fine dot pattern.
+      const z = 4, u = x / z, w2 = y / z, dd = Math.hypot(u - Math.floor(u) - 0.5, w2 - Math.floor(w2) - 0.5), soft = a > 0.08 && a < 0.92 && e2[i] < 0.93 && Math.abs(e5[i] - a) < 0.14 ? smooth(Math.sqrt(a) * 0.74 + 0.08, Math.sqrt(a) * 0.74 - 0.08, dd) : smooth(0.35, 0.6, a); put(i, q[0], q[1], q[2], soft, 0.07 * smooth(0.3, 0.9, e2[i]), 0.34, 0.06); }
+    else if (T === 'woven') { const t = 0.86 + 0.14 * Math.sin(y * 2.1) * (0.6 + 0.4 * Math.sin(x * 0.9 + (y >> 1))); put(i, q[0] * t, q[1] * t, q[2] * t, smooth(0.35, 0.65, a), 0.24 * smooth(0.2, 0.75, e5[i]), 0.3, 0.02); }
     else if (T === 'screen') { const v = 0.98 + 0.04 * noise(x / 2.2, y / 2.2); put(i, q[0] * v, q[1] * v, q[2] * v, smooth(0.3, 0.62, a), 0.05 * smooth(0.3, 0.8, e2[i]), 0.2, 0.5); }
     else if (T === 'cracked') {
       const big = noise(x / 46 + 9, y / 46), r1 = Math.abs(noise(x / 9, y / 13) - 0.5), r2 = Math.abs(noise(x / 17 + 40, y / 11 + 7) - 0.5), grain = noise(x / 2, y / 2);

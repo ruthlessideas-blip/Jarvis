@@ -10,6 +10,8 @@ import { render, sourceOf, thumb, type Ctx } from '../lib/render.ts';
 import { newLayer } from '../lib/samples.ts';
 import { addArt, artBlob, edit, openDesign, save, uid, type State } from '../lib/store.ts';
 import type { Brand, Design, Family, Layer, Side } from '../lib/types.ts';
+import { ppi } from '../lib/blanks.ts';
+import { artOf } from '../lib/kit.ts';
 import { Bigger, panelTop, Field, Modal, money, Num, on, Range, Swatches } from './bits.tsx';
 import { Kit } from './Kit.tsx';
 import { Direct } from './Direct.tsx';
@@ -20,7 +22,7 @@ import { ctxFor, moveTo, newDesign } from './Studio.tsx';
 let clean = false; // true after "Start another", so the start page shows even though a product is open
 /** Opens a product in this mode, copying it first when the print sites could not make it as it is. */
 export function toPod(d: Design) { clean = false; if (d.pod) return openDesign(d.id); const ok = !routeFit(d, 'pod'), x: Design = ok ? { ...d, pod: {} } : { ...onBlank(d, pickBlank(d.family)), id: uid(), name: `${d.name}, on demand`, status: 'idea', collabId: d.collabId, thumb: undefined, pod: {}, updated: Date.now() }; save('designs', x); openDesign(x.id); }
-const start = (brand: Brand, artId: string, name: string, dream?: string, fam: Family = 'tee') => { clean = false; const d0 = { ...newDesign(brand, fam), name, dream, qty: 1, pod: {} }, d = onBlank({ ...d0, layers: [newLayer(d0, 'center', { artId, name, tech: 'print', inks: 8, removeBg: !dream })] }, pickBlank(fam)); save('designs', d); openDesign(d.id); };
+const start = (brand: Brand, artId: string, name: string, dream?: string, fam: Family = 'tee') => { clean = false; const d0 = { ...newDesign(brand, fam), name, dream, qty: 1, pod: {} }, d = onBlank({ ...d0, layers: [...d0.layers, newLayer(d0, 'center', { artId, name, tech: 'print', inks: 8, removeBg: !dream })] }, pickBlank(fam)); save('designs', d); openDesign(d.id); };
 
 export function Pod({ s, brand, d, go }: { s: State; brand: Brand; d?: Design; go: (p: string) => void }) {
   const [, again] = useState(0); return d?.pod && !clean ? <Flow key={d.id} s={s} d={d} brand={brand} go={go} restart={() => { clean = true; again((n) => n + 1); }} /> : <Start s={s} brand={brand} />;
@@ -54,12 +56,12 @@ function Start({ s, brand }: { s: State; brand: Brand }) {
 const STEPS = [['art', 'Art'], ['product', 'Product'], ['site', 'Print site'], ['send', 'Send']] as const;
 type Step = (typeof STEPS)[number][0];
 function Flow({ s, d, brand, go, restart }: { s: State; d: Design; brand: Brand; go: (p: string) => void; restart: () => void }) {
-  const [step, setStep] = useState<Step>(d.pod?.site ? 'send' : 'product'), [side, setSide] = useState<Side>(d.layers[0]?.side || 'front'), [sel, setSel] = useState(d.layers[0]?.id || ''), [tools, setTools] = useState(false), pane = useRef<HTMLElement>(null);
-  const ctx = useMemo(() => ctxFor(brand), [brand, s.artTick]), l = d.layers.find((x) => x.id === sel) || d.layers[0], bg = brand.colors[0], i = STEPS.findIndex(([k]) => k === step), block = routeFit(d, 'pod');
+  const [step, setStep] = useState<Step>(d.pod?.site ? 'send' : 'product'), [side, setSide] = useState<Side>(artOf(d)[0]?.side || 'front'), [sel, setSel] = useState(artOf(d)[0]?.id || ''), [tools, setTools] = useState(false), pane = useRef<HTMLElement>(null);
+  const ctx = useMemo(() => ctxFor(brand), [brand, s.artTick]), l = artOf(d).find((x) => x.id === sel) || artOf(d)[0], bg = brand.colors[0], i = STEPS.findIndex(([k]) => k === step), block = routeFit(d, 'pod');
   const to = (k: Step) => { setStep(k); panelTop(pane.current); };
   return <main className="studio">
     <section className="stage" style={{ background: bg, color: on(bg) }}><header><input id="design-name" aria-label="Product name" value={d.name} onChange={(e) => edit((q) => ({ ...q, name: e.target.value }))} /><div className="tools"><button onClick={restart}>Start another</button><Bigger /></div></header>
-      <Stage key={d.id + side} d={d} side={side} ctx={ctx} sel={sel} onSel={setSel} />
+      <Stage key={d.id + side} d={d} view={side} ctx={ctx} sel={sel} onSel={setSel} />
       <footer><div className="seg" role="group" aria-label="Side">{(['front', 'back'] as Side[]).map((x) => <button key={x} aria-pressed={side === x} onClick={() => setSide(x)}>{x === 'front' ? 'Front' : 'Back'}</button>)}</div><p>{blankOf(d) ? `${blankOf(d)!.brand} ${blankOf(d)!.model}` : FAMILIES[d.family].label}</p></footer></section>
     <aside ref={pane}><div className="tabs" role="tablist">{STEPS.map(([k, n], j) => <button role="tab" key={k} aria-selected={k === step} onClick={() => to(k)}>{j + 1}. {n}</button>)}</div>
       <div className="pane">{step === 'art' ? <ArtStep d={d} l={l} brand={brand} ctx={ctx} side={side} setSel={setSel} setSide={setSide} go={go} /> : step === 'product' ? <ProductStep d={d} l={l} brand={brand} ctx={ctx} setSide={setSide} /> : step === 'site' ? <SiteStep d={d} /> : <SendStep d={d} brand={brand} ctx={ctx} block={block} />}
@@ -86,15 +88,15 @@ function ArtStep({ d, l, brand, ctx, side, setSel, setSide, go }: { d: Design; l
 
 function ProductStep({ d, l, brand, ctx, setSide }: { d: Design; l?: Layer; brand: Brand; ctx: Ctx; setSide: (s: Side) => void }) {
   const [pics, setPics] = useState<Partial<Record<Family, string>>>({}), b = blankOf(d), ready = d.layers.every((x) => sourceOf(x, ctx)), key = [ready, d.colors.body, ...d.layers.map((x) => [x.artId, x.text, x.removeBg, x.hidden].join())].join('|'), list = podBlanks(d.family), techs = techsOf(b);
-  const on_ = (q: Design, f: Family) => { const k = pickBlank(f), n = onBlank(f === q.family ? q : moveTo(q, f), k); return n.family === 'cap' && techsOf(k).includes('embroidery') ? { ...n, layers: n.layers.map((x) => ({ ...x, tech: 'embroidery' as const, inks: Math.min(x.inks, 6) })) } : n; };
+  const on_ = (q: Design, f: Family) => { const k = pickBlank(f), n = onBlank(f === q.family ? q : moveTo(q, f), k); return n.family === 'cap' && techsOf(k).includes('embroidery') ? { ...n, layers: n.layers.map((x) => (x.tag ? x : { ...x, tech: 'embroidery' as const, inks: Math.min(x.inks, 6) })) } : n; };
   useEffect(() => { if (!ready) return; let dead = false; const run = async (i: number) => { if (dead || i >= PRODUCTS.length) return; const f = PRODUCTS[i], x = on_(d, f); try { await preload(x); const u = thumb(x, ctx, undefined, 0.35); if (u && !dead) setPics((p) => ({ ...p, [f]: u })); } catch { /* preview only */ } setTimeout(() => void run(i + 1), 12); }; const t = setTimeout(() => void run(0), 300); return () => { dead = true; clearTimeout(t); }; }, [key]);
   const spots = { ...shapeOf(d.family, 'front').spots, ...Object.fromEntries(Object.entries(shapeOf(d.family, 'back').spots).filter(([, v]) => v.side === 'back')) };
-  const place = (k: string) => { if (!l) return; const p = spots[k]; patch(l.id, { side: p.side, zone: p.zone, x: p.x, y: p.y, w: p.w * shapeOf(d.family, p.side).perInch, rot: 0 }); setSide(p.side); };
+  const place = (k: string) => { if (!l) return; const p = spots[k]; patch(l.id, { side: p.side, zone: p.zone, x: p.x, y: p.y, w: p.w * ppi(d, p.side), rot: 0 }); setSide(p.side); };
   return <><h3>Put it on</h3><div className="techs where">{PRODUCTS.map((f) => <button key={f} aria-pressed={d.family === f} onClick={() => f !== d.family && edit((q) => on_(q, f))}>{pics[f] ? <img src={pics[f]} alt="" /> : <i style={{ background: 'var(--soft)' }} />}<span>{FAMILIES[f].label}</span></button>)}</div>
     {list.length > 0 && <Field label="Exact garment" hint={b ? `${b.material || 'Material not listed'}. Sizes ${b.sizes[0]} to ${b.sizes.at(-1)}.` : undefined}><select id="blank" value={d.blankId ?? ''} onChange={(e) => edit((q) => onBlank(q, list.find((x) => x.id === +e.target.value)))}>{!b && <option value="">Pick one</option>}{list.map((x) => <option key={x.id} value={x.id}>{x.brand} {x.title.split('|')[0].trim()}, {money(x.from)}</option>)}</select></Field>}
     {b && b.colors.length > 0 && <><h3>Color</h3><Swatches label="Stock colors" value={d.colors.body} options={b.colors} onPick={(c) => { const x = b.colors.some(([, h]) => h === c) ? c : onBlank({ ...d, colors: { ...d.colors, body: c } }, b).colors.body; edit((q) => ({ ...q, colors: { body: x, sleeve: x, trim: x } })); }} /></>}
     {l && <><h3>{d.layers.length > 1 ? `Where ${l.name || 'the art'} goes` : 'Where it goes'}</h3><div className="chips">{Object.keys(spots).map((k) => <button key={k} onClick={() => place(k)}>{SPOT_LABELS[k]}</button>)}</div>
-      <Range label="Width" min={1} max={14} step={0.125} value={Math.min(14, inches(l, d))} show={inchFmt(inches(l, d))} onChange={(v) => patch(l.id, { w: v * shapeOf(d.family, l.side).perInch })} />
+      <Range label="Width" min={1} max={14} step={0.125} value={Math.min(14, inches(l, d))} show={inchFmt(inches(l, d))} onChange={(v) => patch(l.id, { w: v * ppi(d, l.side) })} />
       {techs.length > 1 && <div className="chips" role="group" aria-label="How">{techs.map((t) => <button key={t} aria-pressed={l.tech === t} onClick={() => patch(l.id, { tech: t })}>{TECHS.find((x) => x.id === t)!.label}</button>)}</div>}</>}</>;
 }
 

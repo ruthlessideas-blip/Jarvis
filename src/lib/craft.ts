@@ -2,6 +2,9 @@
 // Costs outside the Printful catalog are planning estimates, always editable in the app. Sources: docs/apparel-knowledge.md
 import catalog from '../data/catalog.json';
 import { FAMILIES, shapeOf } from './garments.ts';
+import { ppi, printArea, rowOf, sizesFor } from './blanks.ts';
+import { FINEST, inspect } from './inspect.ts';
+import { artOf } from './kit.ts';
 import { hex, lum, TECHS } from './art.ts';
 import { aspectOf, sourceOf, type Ctx } from './render.ts';
 import type { Blank, Brand, Design, Family, Layer, Tech } from './types.ts';
@@ -30,9 +33,9 @@ export const ROUTES: Record<Route, { label: string; min: number; time: string; n
     { name: 'Wonnda', url: 'https://wonnda.com', note: 'Sourcing directory for apparel manufacturers.' }] },
 };
 const FACTORY: Tech[] = ['inlay', 'jacquard'];
-const POD: Partial<Record<Tech, string[]>> = { print: ['DTG', 'DTFILM', 'SUBLIMATION', 'CUT-SEW', 'DIRECT-TO-FABRIC', 'DIGITAL'], embroidery: ['EMBROIDERY'], halftone: ['DTG', 'DTFILM', 'DIGITAL'], cracked: ['DTG', 'DTFILM', 'DIGITAL'], screen: ['DTG', 'DTFILM', 'DIGITAL'] };
+const POD: Partial<Record<Tech, string[]>> = { dtf: ['DTFILM'], print: ['DTG', 'DTFILM', 'SUBLIMATION', 'CUT-SEW', 'DIRECT-TO-FABRIC', 'DIGITAL'], embroidery: ['EMBROIDERY'], halftone: ['DTG', 'DTFILM', 'DIGITAL'], cracked: ['DTG', 'DTFILM', 'DIGITAL'], screen: ['DTG', 'DTFILM', 'DIGITAL'] };
 
-const shown = (d: Design) => d.layers.filter((l) => !l.hidden);
+const shown = artOf;
 export function routeFit(d: Design, r: Route): string | null {
   const ls = shown(d), b = blankOf(d);
   const need = ls.find((l) => FACTORY.includes(l.tech));
@@ -51,11 +54,13 @@ export function routeFit(d: Design, r: Route): string | null {
 export const bestRoute = (d: Design): Route => { if (d.pieces?.length) return routeFit(d, 'rework') || d.qty >= 50 ? 'factory' : 'rework'; const p = !routeFit(d, 'pod'), s = !routeFit(d, 'shop'); return p && (d.qty < 24 || !s) ? 'pod' : s ? 'shop' : 'factory'; };
 
 const BLANK: Record<Family, number> = { tee: 4.5, croptee: 5.5, longsleeve: 7, tank: 4.5, polo: 11, jersey: 12, bra: 11, hoodie: 17, ziphoodie: 21, crewneck: 14, jacket: 28, varsity: 48, dress: 16, skirt: 14, pants: 17, leggings: 14, shorts: 13, cap: 5.5, bucket: 6.5, beanie: 4.5, tote: 4, bag: 18, socks: 3 };
-export const inches = (l: Layer, d: Design) => l.w / shapeOf(d.family, l.side).perInch;
+export const inches = (l: Layer, d: Design) => l.w / ppi(d, l.side);
 function decorate(l: Layer, d: Design, ctx: Ctx): { unit: number; setup: number } {
   const w = inches(l, d), area = Math.min(260, w * w * aspectOf(l, ctx)), k = Math.max(1, l.inks);
   switch (l.tech) {
     case 'print': return { unit: 2.5 + area * 0.035, setup: 0 };
+    case 'dtf': return { unit: 2 + area * 0.03, setup: 0 };
+    case 'woven': return { unit: 1.2, setup: 60 };
     case 'screen': case 'cracked': case 'bleach': return { unit: 0.9 + 0.35 * k, setup: 25 * k };
     case 'halftone': return { unit: 1.3, setup: 30 };
     case 'puff': return { unit: 1.5 + 0.45 * k, setup: 30 * k };
@@ -77,6 +82,8 @@ export const EXTRAS: { id: string; label: string; unit: number; note: string }[]
   { id: 'hang', label: 'Hang tag', unit: 0.4, note: 'Also shows trademark use on the goods.' },
   { id: 'insert', label: 'Thank-you card', unit: 0.3, note: 'Room for a story, a care note or a code for next time.' },
   { id: 'mailer', label: 'Branded mailer', unit: 0.75, note: 'The first thing the customer sees.' }];
+/** Extras ticked by hand plus the trims placed on the garment. */
+export const extrasOf = (d: Design) => { const on = d.layers.filter((l) => l.tag && !l.hidden).map((l) => l.tag!), has = (id: string) => d.extras?.includes(id) || (id === 'neck' && on.some((t) => t.at === 'neck' && t.how === 'printed')) || (id === 'woven' && on.some((t) => t.at === 'hem' || (t.at === 'neck' && t.how !== 'printed'))); return EXTRAS.filter((x) => has(x.id)); };
 const RUN: [string, number][] = [['S', 0.15], ['M', 0.28], ['L', 0.29], ['XL', 0.19], ['2XL', 0.09]];
 /** A starting split across sizes that always adds up to the quantity. */
 export function sizeRun(d: Pick<Design, 'family' | 'qty'>): [string, number][] | null {
@@ -100,7 +107,7 @@ export function costOf(d: Design, r: Route, ctx: Ctx): Cost {
     if (r === 'factory') lines.push(['Samples and pattern, spread over the run', 900 / q]);
     lines.push(['Freight and handling', (g + u) * (r === 'factory' ? 0.2 : 0.08)]);
   }
-  const ex = EXTRAS.filter((x) => d.extras?.includes(x.id)); if (ex.length) lines.push(['Branded extras', ex.reduce((t, x) => t + x.unit, 0)]);
+  const ex = extrasOf(d); if (ex.length) lines.push(['Branded extras', ex.reduce((t, x) => t + x.unit, 0)]);
   const unit = lines.reduce((a, x) => a + x[1], 0); return { lines, unit, cash: r === 'pod' ? 0 : unit * q };
 }
 export const TIERS: Record<Brand['tier'], { label: string; margin: number }> = { value: { label: 'Value', margin: 0.5 }, core: { label: 'Core', margin: 0.6 }, premium: { label: 'Premium', margin: 0.68 }, luxury: { label: 'Luxury', margin: 0.76 } };
@@ -108,7 +115,7 @@ export const suggestRetail = (unit: number, b: Brand) => Math.max(5, Math.ceil(u
 
 export interface Check { level: 'stop' | 'warn' | 'tip'; text: string }
 export function review(d: Design, ctx: Ctx): Check[] {
-  const out: Check[] = [], ls = shown(d), cloth = hex(d.colors.body), thick = ['fleece', 'twill', 'leather', 'knit'].includes(d.fabric), add = (level: Check['level'], text: string) => out.push({ level, text });
+  const out: Check[] = [], ls = shown(d), cloth = hex(d.colors.body), b = blankOf(d), thick = ['fleece', 'twill', 'leather', 'knit'].includes(d.fabric), add = (level: Check['level'], text: string) => out.push({ level, text });
   for (const l of ls) {
     const w = inches(l, d), src = sourceOf(l, ctx), h = w * aspectOf(l, ctx), n = l.name, t = TECHS.find((x) => x.id === l.tech)!;
     if (l.kind === 'image' && src && !['jacquard', 'rhinestone'].includes(l.tech)) { const dpi = Math.round(src.width / w); if (dpi < 100) add('stop', `${n}: only ${dpi} DPI at ${w.toFixed(1)} in wide. It will print blurry. Use a larger file or shrink it.`); else if (dpi < 200) add('warn', `${n}: ${dpi} DPI at this size. Printers ask for 300.`); }
@@ -118,8 +125,24 @@ export function review(d: Design, ctx: Ctx): Check[] {
     if (l.tech === 'bleach' && lum(...cloth) > 110) add('warn', `${n}: discharge needs a dark, natural-fiber garment to show.`);
     if (l.tech === 'jacquard' && d.fabric !== 'knit') add('tip', `${n}: jacquard sets the fabric. Switch the fabric to knit to see the real result.`);
     if (l.tech === 'print' && lum(...cloth) < 90) add('tip', `${n}: dark garment, so the printer lays white ink underneath first. That adds cost and a slightly heavier feel.`);
+    if (l.tech === 'print' && b && b.techniques.includes('DTFILM') && !b.techniques.includes('DTG')) add('warn', `${n}: this blank is printed with DTF film, not DTG. Switch the technique to DTF to see it the way it will arrive.`);
+    if (l.tech === 'print' && ['mesh', 'nylon', 'leather'].includes(d.fabric)) add('warn', `${n}: DTG ink needs cotton to hold. Use DTF on this fabric.`);
+    const p = inspect(l, d, ctx), full = !['emboss', 'deboss', 'bleach', 'halftone', 'foil', 'inlay', 'jacquard'].includes(l.tech);
+    if (p) {
+      if (p.thin > 0.05) add(l.tech === 'embroidery' && p.thin > 0.3 ? 'stop' : 'warn', `${n}: about ${Math.round(p.thin * 100)}% of it is lines finer than ${FINEST[l.tech]} in. ${l.tech === 'embroidery' ? 'A needle cannot stitch those. Thicken them or make it bigger.' : 'They can fill in or drop out. Thicken them or make it bigger.'}`);
+      if (full && !d.photoId && l.kind === 'image' && l.look === 'original' && p.lost > 0.12) add('warn', `${n}: ${Math.round(p.lost * 100)}% of the art is close to the cloth color and will disappear. Add an outline or change the garment color.`);
+      else if (full && l.kind === 'image' && p.dark > 0.35 && l.tech !== 'embroidery') add('warn', `${n}: a lot of dark detail on dark cloth. It tends to print muddy, so brighten the shadows first.`);
+      if ((l.tech === 'dtf' || l.tech === 'screen') && p.soft > 0.12) add('tip', `${n}: it has soft, see-through edges. ${l.tech === 'dtf' ? 'Film prints those as tiny dots.' : 'Screen print needs them turned into halftone dots.'}`);
+      else if (l.tech === 'print' && lum(...cloth) < 90 && p.soft > 0.12) add('warn', `${n}: soft, see-through edges show the white base as a milky haze on dark cloth. Use solid edges.`);
+      if (p.off > 0.03) add('warn', `${n}: ${Math.round(p.off * 100)}% of it runs past the ${l.zone === 'all' ? 'edge of the garment' : l.zone === 'sleeves' ? 'sleeve seam' : l.zone === 'hood' ? 'hood seam' : 'body seams'} and gets cut off.`);
+      if (p.sleeve && !['inlay', 'jacquard'].includes(l.tech)) add('warn', `${n}: crosses the armhole seam. Presses skip at a seam, so expect a gap there.`);
+      if (p.pocket) add('warn', `${n}: crosses the pocket seam. Move it above the pocket or fully onto it.`);
+      if (p.opening) add('warn', `${n}: crosses the ${shapeOf(d.family, 'front').opens === 'zip' ? 'zip' : 'snaps'}, so it has to be printed in two halves.`);
+    }
+    const zn = l.zone === 'body' && ['print', 'dtf', 'screen', 'halftone', 'cracked'].includes(l.tech) ? printArea(d, l.side) : null;
+    if (zn && (w > zn.wIn + 0.3 || h > zn.hIn + 0.3)) add('warn', `${n}: ${w.toFixed(1)} × ${h.toFixed(1)} in is bigger than the usual ${zn.wIn.toFixed(0)} × ${zn.hIn.toFixed(0)} in print area here.`);
     if (!d.photoId && l.kind === 'text' && l.color && !['emboss', 'deboss', 'bleach', 'halftone', 'foil'].includes(l.tech)) { const c = hex(l.color); if (Math.hypot(c[0] - cloth[0], c[1] - cloth[1], c[2] - cloth[2]) < 60) add('warn', `${n}: nearly the same color as the cloth, so it will be hard to read.`); }
-    if (w > 14.5 && !['inlay', 'jacquard'].includes(l.tech)) add('warn', `${n}: ${w.toFixed(1)} in is wider than a normal 12 to 14 in print area.`);
+    if (w > 14.5 && !zn && !['inlay', 'jacquard'].includes(l.tech)) add('warn', `${n}: ${w.toFixed(1)} in is wider than a normal 12 to 14 in print area.`);
   }
   if (new Set(ls.map((l) => l.tech)).size > 3) add('warn', 'More than three techniques on one garment. Each is a separate setup and a separate chance of rejects.');
   if (['jersey', 'mesh'].includes(d.fabric) && ls.some((l) => ['chenille', 'rhinestone'].includes(l.tech))) add('warn', 'Heavy trim on light fabric will sag. Move it to fleece or wool.');
@@ -139,7 +162,8 @@ export function review(d: Design, ctx: Ctx): Check[] {
 export const fabricLine = (d: Design) => blankOf(d)?.material || `${d.fabric}, ${FAMILIES[d.family].oz}`;
 
 /** Starting measurement spec, graded from the drawn sample size. */
-export function sizeSpec(d: Design): { sizes: string[]; rows: [string, number[], string][] } | null {
+export function sizeSpec(d: Design): { sizes: string[]; rows: [string, number[], string][]; real?: boolean } | null {
+  const real = d.photoId ? [] : sizesFor(d.blankId); if (real.length) return { real: true, sizes: real.map((r) => r[0]), rows: [[d.family === 'tote' || d.family === 'bag' ? 'Width' : 'Chest width, laid flat', real.map((r) => r[2]), '± 1 in'], [d.family === 'tote' || d.family === 'bag' ? 'Height' : 'Body length', real.map((r) => r[1]), '± 1 in'], ...(real.every((r) => r[3]) ? [['Sleeve length', real.map((r) => r[3]!), '± 1 in'] as [string, number[], string]] : [])] };
   const g = FAMILIES[d.family].group; if (g === 'Accessories') return null;
   const sizes = ['S', 'M', 'L', 'XL', '2XL'], lower = ['pants', 'shorts', 'leggings', 'skirt'].includes(d.family), s = shapeOf(d.family, 'front');
   const row = (n: string, l: number, step: number, tol: string): [string, number[], string] => [n, sizes.map((_, i) => l + (i - 2) * step), tol];
@@ -150,3 +174,4 @@ export function sizeSpec(d: Design): { sizes: string[]; rows: [string, number[],
   if (s.spots.sleeve) rows.push(row('Sleeve length', ['tee', 'croptee', 'polo', 'jersey', 'dress'].includes(d.family) ? 9 : 25, 0.5, '± 1/4 in'));
   return { sizes, rows };
 }
+export const sizeNote = (d: Design) => { const r = rowOf(d); return r ? `Size ${r[0]}: ${r[2]} in ${d.family === 'tote' || d.family === 'bag' ? 'wide' : 'across the chest'}, ${r[1]} in long` : ''; };

@@ -25,7 +25,7 @@ function App() {
   useEffect(() => {
     if (!s.ready) return;
     const x = s.designs.find((q) => (!q.thumb || (q.tv || 0) < TV) && q.id !== s.designId), b = x && s.brands.find((q) => q.id === x.brandId); if (!x || !b) return;
-    const ctx = ctxFor(b), wait = x.layers.some((l) => l.artId && !sourceOf(l, ctx)); if (wait) return;
+    const ctx = ctxFor(b), wait = x.layers.some((l) => (l.artId || l.tag) && !sourceOf(l, ctx)); if (wait) return;
     const t = setTimeout(() => { const u = thumb(x, ctx); if (u) save('designs', { ...x, thumb: u, tv: TV }); }, 60); return () => clearTimeout(t);
   }, [s]);
   useEffect(() => { if (!menu) return; const c = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setMenu(false); }; addEventListener('pointerdown', c); addEventListener('keydown', c); return () => { removeEventListener('pointerdown', c); removeEventListener('keydown', c); }; }, [menu]);
